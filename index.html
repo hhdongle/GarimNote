@@ -430,11 +430,12 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <li>스캔본은 글자 모양과 간격을 분석합니다. 표나 붙어 있는 글자의 범위가 맞지 않으면 모서리로 조절하거나 사각형을 직접 그리세요.</li>
 <li>그린 선을 클릭하면 두께를 다시 조절할 수 있습니다. Esc로 선택을 해제하세요. 사각형은 모서리를 잡아 크기를 바꿉니다.</li>
 <li>마킹을 끌어 이동하거나 Delete로 삭제하세요. 기존 마킹 위에서 새로 그리려면 Alt를 누른 채 시작하세요.</li>
+<li>마킹을 선택하고 <b>Ctrl+C</b>로 복사한 뒤 원하는 페이지에서 <b>Ctrl+V</b>로 붙여넣으세요. 같은 위치에 마킹이 있으면 조금 비켜 붙습니다. 복사한 마킹은 현재 탭에서만 사용할 수 있습니다.</li>
 <li><b>학습 미리보기</b>에서 가린 곳을 클릭하면 정답이 보이고, 다시 클릭하면 가려집니다.</li>
 <li>마킹 세트는 상단에서 선택합니다. <b>마킹 불러오기</b>는 새 세트를 추가합니다. 저장 옆 ▾에서 빈 세트를 만들거나 마킹을 내보낼 수 있습니다. Ctrl + Shift + S는 현재 내용을 새 세트에만 저장합니다. 이미 자동 저장된 내용은 그대로 유지됩니다.</li>
 <li><b>PDF만 열기</b>를 선택하면 서재에 복사하지 않습니다. 이때는 Ctrl + S로 마킹 파일을 직접 저장하세요.</li>
 </ol>
-<p>← / →　페이지 이동　 ·　Delete　선택 삭제<br>Ctrl + Z　실행 취소　 ·　Ctrl + Y　다시 실행<br>Ctrl + S　마킹 저장　 ·　Ctrl + 휠　확대 및 축소<br>Ctrl + Shift + S　다른 이름으로 저장</p>
+<p>← / →　페이지 이동　 ·　Delete　선택 삭제<br>Ctrl + C　마킹 복사　 ·　Ctrl + V　붙여넣기<br>Ctrl + Z　실행 취소　 ·　Ctrl + Y　다시 실행<br>Ctrl + S　마킹 저장　 ·　Ctrl + 휠　확대 및 축소<br>Ctrl + Shift + S　다른 이름으로 저장</p>
 </dialog>
 <dialog id="password"><form method="dialog"><h2>PDF 암호 입력</h2><input type="password" id="pwd" placeholder="암호" autocomplete="off"><div class="group"><button class="plain" value="cancel" type="button" onclick="this.closest('dialog').close('cancel')">취소</button><button class="primary" value="ok">열기</button></div></form></dialog>
 <script type="module">
@@ -1074,8 +1075,8 @@ function controls(){
  $('reset').hidden=!preview;
  $('reset').disabled=!opened.size;
  $('hint').textContent=preview?'가린 부분을 클릭하면 정답이 보입니다. 다시 클릭하면 가려집니다.':
- activeLine()?'두께 조절 · 드래그로 이동 · Delete로 삭제 · Esc로 선택 해제':
- selected?'드래그로 이동 · 모서리로 크기 조절 · Delete로 삭제':
+ activeLine()?'두께 조절 · 드래그로 이동 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
+ selected?'드래그로 이동 · 모서리로 크기 조절 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
   tool==='tap'?'글자에 마우스를 올려 점선 확인 · 클릭 또는 터치로 가리기 · Shift로 문구':
   tool==='flat'?'세로 펜촉으로 드래그 · Shift로 수평선 · 선을 클릭해 두께 수정':
  tool==='spray'?'드래그로 가리기 · Shift로 수평선 · 선을 클릭해 두께 수정':'사각형으로 가릴 부분을 드래그하세요.';
@@ -1129,6 +1130,61 @@ function replay(src,dst){
  selected=null;opened.clear();
  if(page!==state.page)go(state.page);else paint();schedule();
 }
+// Keep only the selected geometry in this tab. Text fields use the OS clipboard.
+let copiedMark=null;
+function markBounds(m){
+ if(!isLine(m))return {minX:m.left,minY:m.top,maxX:m.left+m.width,maxY:m.top+m.height};
+ let minX=1,minY=1,maxX=0,maxY=0;
+ for(const [x,y] of m.points){
+  minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+  minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+ }
+ return {minX,minY,maxX,maxY};
+}
+function copyMark(){
+ const m=marks.find(m=>m.id===selected&&m.page===page);
+ if(!m)return;
+ copiedMark=structuredClone(m);
+ tell('마킹을 복사했습니다. 원하는 페이지에서 Ctrl+V로 붙여넣으세요.');
+}
+function pasteMark(){
+ const m=copiedMark;
+ if(!m)return;
+ const {minX,minY,maxX,maxY}=markBounds(m);
+ const r=overlay.getBoundingClientRect();
+ if(!r.width||!r.height)return;
+ // Skip occupied positions, but preserve the original position on a fresh page.
+ const anchor=(x,y)=>Math.round(x*r.width)+','+Math.round(y*r.height);
+ const occupied=new Set();
+ for(const item of marks){
+  if(item.page!==page||isLine(item)!==isLine(m))continue;
+  const {minX:x,minY:y}=markBounds(item);
+  occupied.add(anchor(x,y));
+ }
+ function shift(lo,hi,step){
+  if(step<=1-hi)return step;
+  if(step<=lo)return -step;
+  return lo>1-hi?-lo:Math.max(0,1-hi);
+ }
+ let dx=0,dy=0;
+ for(let i=1;occupied.has(anchor(minX+dx,minY+dy));i++){
+  const x=shift(minX,maxX,16*i/r.width),y=shift(minY,maxY,16*i/r.height);
+  if(x===dx&&y===dy)break;
+  dx=x;dy=y;
+ }
+ const next={...m,id:crypto.randomUUID(),page};
+ if(isLine(m)){
+  next.points=m.points.map(([x,y])=>[roundCoord(x+dx),roundCoord(y+dy)]);
+ }else{
+  next.left=clamp(m.left+dx,0,1-m.width);
+  next.top=clamp(m.top+dy,0,1-m.height);
+ }
+ selected=next.id;
+ record([...marks,next]);
+ const target=overlay.querySelector(isLine(next)?'.picked .ink':'.picked');
+ target?.scrollIntoView({block:'nearest',inline:'nearest'});
+ tell('마킹을 붙여넣었습니다. 드래그로 위치를 조절하세요.');
+}
 function remove(){
  if(!selected||preview||gesture)return;
  const id=selected;selected=null;record(marks.filter(m=>m.id!==id));
@@ -1158,13 +1214,7 @@ overlay.onpointerdown=e=>{
   const el=old?overlay.querySelector('.picked'):strokeElement(current);
   if(!old)overlay.append(el);
   gesture={id:e.pointerId,r,x,y,old,current,el,horizontal:e.shiftKey};
-  if(old){
-   let minX=1,minY=1,maxX=0,maxY=0;
-   for(const [a,b] of old.points){
-    minX=Math.min(minX,a);maxX=Math.max(maxX,a);minY=Math.min(minY,b);maxY=Math.max(maxY,b);
-   }
-   gesture.bounds={minX,minY,maxX,maxY};
-  }
+  if(old)gesture.bounds=markBounds(old);
   overlay.setPointerCapture(e.pointerId);
   return;
  }
@@ -2255,9 +2305,17 @@ window.addEventListener('keydown',e=>{
  if(!doc)return;
  if(ctrl&&key==='s'){if(!e.repeat)save(e.shiftKey);return}
  if(key==='escape'&&!$('saveMenu').hidden){saveMenu(false);$('moreSave').focus();return}
- if(e.target.tagName==='INPUT'&&e.target.id!=='thickness')return;
+ if(e.target.isContentEditable||e.target.matches('textarea,select,input:not(#thickness)'))return;
  if(key==='escape'){cancelGesture();selected=null;paint();return}
  if(gesture)return;
+ if(ctrl&&!preview&&!e.altKey&&!e.shiftKey){
+  const copy=key==='c'||e.code==='KeyC',paste=key==='v'||e.code==='KeyV';
+  if(copy&&selected||paste&&copiedMark){
+   e.preventDefault();
+   if(!e.repeat){if(copy)copyMark();else pasteMark()}
+   return;
+  }
+ }
  if(ctrl&&key==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
  else if(ctrl&&key==='y'){e.preventDefault();$('redo').click()}
  else if(key==='delete'||key==='backspace'){e.preventDefault();remove()}

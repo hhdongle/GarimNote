@@ -1,0 +1,5 @@
+# Publish only the self-contained web app and its deployment files.
+*
+!/.gitignore
+!/.nojekyll
+!/index.html

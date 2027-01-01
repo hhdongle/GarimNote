@@ -84,6 +84,9 @@ footer b{color:var(--accent);font-weight:700}
 #progress{bottom:50%;background:#fff;color:var(--ink)}
 #drag{inset:10px;transform:none;width:auto;max-width:none;background:#efeffff5;color:var(--accent);display:grid;place-items:center;font-size:20px;font-weight:700;border:2px dashed #938aff}
 dialog{border:none;border-radius:19px;box-shadow:0 12px 66px #16163322;width:min(460px,94%);padding:24px;color:var(--ink);font-size:14px}
+#maskFolder p,#maskChoice p{color:#454d65;line-height:1.65;overflow-wrap:anywhere}
+#maskFolder #folderHint{font-size:13px;background:#f3f3fc;padding:12px;border-radius:9px}
+#sideFiles{width:100%;height:40px;border:1px solid #dce0e9;border-radius:8px;margin-bottom:22px;padding:0 8px}
 dialog::backdrop{background:#11132a61}
 dialog h2{font-size:19px;margin:0}
 dialog .group{justify-content:space-between}
@@ -416,9 +419,21 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <div id="viewport"><div id="mat"><div id="paper"><canvas></canvas><div id="overlay"></div></div></div></div>
 </div>
 <footer class="loaded"><span id="hint"></span><span id="counts"></span></footer>
-<input id="file" type="file" accept="application/pdf,.pdf" hidden>
-<input id="markFile" type="file" accept=".gmask,.json" hidden>
+<input id="file" type="file" accept="application/pdf,.pdf,.gmask,.mask,.json" multiple hidden>
+<input id="markFile" type="file" accept=".gmask,.mask,.json" hidden>
 <div id="toast" hidden role="status"></div><div id="progress" hidden>교재를 여는 중…</div><div id="drag" hidden>파일을 놓아 열기</div>
+<dialog id="maskFolder" aria-labelledby="folderQuestion">
+ <h2 id="folderQuestion">같은 폴더에서 마킹 찾기</h2>
+ <p><b id="sidePdf"></b> 파일이 있는 폴더를 선택하세요. 읽기 권한이 유지되면 다음부터 이 폴더의 PDF를 열 때 마킹을 자동으로 불러옵니다.</p>
+ <p id="folderHint" role="status">원본 파일을 복사하거나 변경하지 않습니다.</p>
+ <div class="group"><button id="skipFolder" class="plain">건너뛰기</button><button id="allowFolder" class="primary">폴더 선택</button></div>
+</dialog>
+<dialog id="maskChoice" aria-labelledby="choiceTitle">
+ <h2 id="choiceTitle">마킹 파일 선택</h2>
+ <p>이 PDF에 맞는 마킹이 여러 개 있습니다. 불러올 파일을 선택하세요.</p>
+ <select id="sideFiles" aria-label="같은 폴더의 마킹 파일"></select>
+ <div class="group"><button id="skipMask" class="plain">건너뛰기</button><button id="loadMask" class="primary">불러오기</button></div>
+</dialog>
 <dialog id="help">
 <div class="group"><h2>가림노트 사용법</h2><button class="square" data-i="x" title="닫기" onclick="this.closest('dialog').close()"></button></div>
 <ol>
@@ -433,6 +448,8 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <li>마킹을 선택하고 <b>Ctrl+C</b>로 복사한 뒤 원하는 페이지에서 <b>Ctrl+V</b>로 붙여넣으세요. 같은 위치에 마킹이 있으면 조금 비켜 붙습니다. 복사한 마킹은 현재 탭에서만 사용할 수 있습니다.</li>
 <li><b>학습 미리보기</b>에서 가린 곳을 클릭하면 정답이 보이고, 다시 클릭하면 가려집니다.</li>
 <li>마킹 세트는 상단에서 선택합니다. <b>마킹 불러오기</b>는 새 세트를 추가합니다. 저장 옆 ▾에서 빈 세트를 만들거나 마킹을 내보낼 수 있습니다. Ctrl + Shift + S는 현재 내용을 새 세트에만 저장합니다. 이미 자동 저장된 내용은 그대로 유지됩니다.</li>
+<li>PDF가 있는 폴더를 처음에 한 번 선택하면 이후에는 같은 폴더의 마킹을 찾아 적용합니다. <b>교재.pdf</b>에는 <b>교재.gmask</b>를 우선 사용하며, 다른 이름으로 저장한 마킹도 PDF와 일치하는지 확인합니다. 이미 서재에 등록한 교재는 사용 중인 마킹 세트가 우선입니다.</li>
+<li>폴더 읽기를 지원하지 않거나 권한을 건너뛴 경우에는 PDF와 마킹 파일을 함께 선택하거나 끌어 놓으세요.</li>
 <li><b>PDF만 열기</b>를 선택하면 서재에 복사하지 않습니다. 이때는 Ctrl + S로 마킹 파일을 직접 저장하세요.</li>
 </ol>
 <p>← / →　페이지 이동　 ·　Delete　선택 삭제<br>Ctrl + C　마킹 복사　 ·　Ctrl + V　붙여넣기<br>Ctrl + Z　실행 취소　 ·　Ctrl + Y　다시 실행<br>Ctrl + S　마킹 저장　 ·　Ctrl + 휠　확대 및 축소<br>Ctrl + Shift + S　다른 이름으로 저장</p>
@@ -1445,7 +1462,7 @@ new ResizeObserver(()=>{
 
 
 // The file contains only geometry and a content identifier. Never serialize PDF bytes.
-let pdfHandle=null,markHandle=null,saving=false;
+let pdfHandle=null,markHandle=null,autoSource=null,saving=false;
 const maskType={description:'가림노트 마킹',accept:{'application/octet-stream':['.gmask']}};
 const canSave=typeof window.showSaveFilePicker==='function';
 function saveMenu(show){
@@ -1490,11 +1507,16 @@ async function save(asNew=false){
    if(pdfHandle&&await handle.isSameEntry(pdfHandle))throw new UserError('원본 PDF와 다른 파일을 선택하세요.');
    if(asNew&&markHandle&&await handle.isSameEntry(markHandle))
     throw new UserError('기존 마킹 파일을 보호하려면 다른 파일 이름이나 위치를 선택하세요.');
+   if(autoSource&&handle===markHandle){
+    const latest=await handle.getFile();
+    if(latest.lastModified!==autoSource.lastModified||latest.size!==autoSource.size)
+     throw new UserError('자동으로 불러온 마킹 파일이 변경되었습니다. 다른 이름으로 저장하세요.');
+   }
    const stream=await handle.createWritable();
    try{await stream.write(data);await stream.close()}
    catch(err){await stream.abort().catch(()=>{});throw err}
    // Commit the new target only after the file is successfully closed.
-   markHandle=handle;
+   markHandle=handle;autoSource=null;
    tell(handle.name+' · 마킹 '+count+'개 저장 완료');
   }
   saved=snapshot;controls();
@@ -1568,7 +1590,7 @@ function loadPreferences(){
 for(const key of ['auto','remember'])$(key).onchange=()=>{
  try{localStorage.setItem('garim.'+key,$(key).checked?'on':'off')}catch{}
 };
-function handleDB(handle){
+function handleDB(handle,key='folder'){
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open('garimnote-shelf',1);
   req.onupgradeneeded=()=>req.result.createObjectStore('preferences');
@@ -1578,7 +1600,7 @@ function handleDB(handle){
    try{
     const tx=db.transaction('preferences',handle?'readwrite':'readonly');
     const store=tx.objectStore('preferences');
-    const action=handle?store.put(handle,'folder'):store.get('folder');
+    const action=handle?store.put(handle,key):store.get(key);
     tx.oncomplete=()=>{db.close();resolve(action.result)};
     tx.onabort=()=>{db.close();reject(tx.error)};
    }catch(err){db.close();reject(err)}
@@ -2029,7 +2051,7 @@ async function home(){
   }else if(dirty()&&!confirm('저장하지 않은 마킹이 있습니다. 변경 사항을 버리고 서재로 돌아갈까요?'))return;
   clearTimeout(autoTimer);protectSource=false;dropTap();++drawId;renderJob?.cancel();renderJob=null;shownPage=null;
   observer?.disconnect();thumbQueue.clear();$('thumbs').replaceChildren();
-  docTask?.destroy().catch(()=>{});docTask=doc=null;current=null;pdfHandle=markHandle=null;
+  docTask?.destroy().catch(()=>{});docTask=doc=null;current=null;pdfHandle=markHandle=autoSource=null;
   marks=[];saved=marks;history=[];future=[];selected=null;opened.clear();
   paper.firstElementChild.replaceWith(document.createElement('canvas'));overlay.replaceChildren();
   $('changed').hidden=true;setControls();document.body.classList.remove('ready');
@@ -2113,7 +2135,7 @@ async function changeSet({name,label,copy,file}){
  cancelGesture();lock(true,'마킹 세트를 확인하는 중…');
  try{
   let list=[];
-  if(file){list=await readMarks(file,identity);label=file.name.replace(/\.(gmask|json)$/i,'')}
+  if(file){list=await readMarks(file,identity);label=file.name.replace(/\.(gmask|mask|json)$/i,'')}
   else if(name)list=await readMarks(await (await b.dir.getFileHandle(name)).getFile(),identity);
   else if(copy){
    // Finish a previous write if necessary, but never start a source write for Save As.
@@ -2164,7 +2186,7 @@ async function bindBook(b,info,incoming,file){
  let list=await readMarks(f,info);
  b.maskTime=f.lastModified;b.maskSize=f.size;
  if(file){
-  const label=file.name.replace(/\.(gmask|json)$/i,'');
+  const label=file.name.replace(/\.(gmask|mask|json)$/i,'');
   maskHandle=await activateSet(b,info,incoming,null,label,m.page);
   list=incoming;
  }
@@ -2173,12 +2195,120 @@ async function bindBook(b,info,incoming,file){
 }
 
 
+// A PDF handle doesn't grant access to its siblings. Remember read-only
+// source folders separately from the writable managed library.
+let sourceFolders;
+async function folderFor(source){
+ if(!sourceFolders)sourceFolders=await handleDB(null,'sources').catch(()=>null)||[];
+ for(const dir of [root,...sourceFolders]){
+  if(!dir)continue;
+  try{
+   if(await dir.queryPermission({mode:'read'})!=='granted')continue;
+   const parts=await dir.resolve(source);
+   if(!parts?.length)continue;
+   let parent=dir;
+   for(const name of parts.slice(0,-1))parent=await parent.getDirectoryHandle(name);
+   return parent;
+  }catch{ /* Access may have expired or the folder may have moved. */ }
+ }
+ const dialog=$('maskFolder'),button=$('allowFolder'),hint=$('folderHint');
+ $('sidePdf').textContent=source.name;
+ hint.textContent='마킹 검색은 읽기 권한만 사용하며 서재 관리 폴더와 별개입니다.';
+ const dir=await new Promise(resolve=>{
+  let chosen=null;
+  dialog.onclose=()=>{button.onclick=null;resolve(chosen)};
+  $('skipFolder').onclick=()=>dialog.close();
+  button.onclick=async()=>{
+   button.disabled=true;
+   try{
+    const folder=await showDirectoryPicker({mode:'read',startIn:source});
+    if(!dialog.open)return;
+    const entry=await fileIn(folder,source.name);
+    if(!entry||!await entry.isSameEntry(source)){
+     hint.textContent='선택한 PDF가 있는 폴더와 다릅니다. 해당 폴더를 다시 선택하세요.';
+     return;
+    }
+    chosen=folder;
+    dialog.close();
+   }catch(err){
+    if(err.name==='AbortError')dialog.close();
+    else hint.textContent='폴더를 읽을 수 없습니다. 건너뛴 뒤 마킹 불러오기를 이용하세요.';
+   }finally{button.disabled=false}
+  };
+  dialog.showModal();
+ });
+ if(!dir)return null;
+ const keep=[];
+ for(const old of sourceFolders){
+  try{if(!await dir.isSameEntry(old))keep.push(old)}catch{}
+ }
+ sourceFolders=[dir,...keep].slice(0,20);
+ await handleDB(sourceFolders,'sources').catch(()=>{});
+ return dir;
+}
+function chooseSidecar(handles){
+ const dialog=$('maskChoice'),select=$('sideFiles');
+ select.replaceChildren(...handles.map((h,i)=>new Option(h.name,String(i))));
+ return new Promise(resolve=>{
+  $('skipMask').onclick=()=>dialog.close('skip');
+  $('loadMask').onclick=()=>dialog.close('load');
+  dialog.returnValue='skip';
+  dialog.onclose=()=>resolve(dialog.returnValue==='load'?handles[select.selectedIndex]:null);
+  dialog.showModal();
+ });
+}
+async function findSidecar(source,info){
+ if(!source||!supportsFolder)return {hint:'이 환경에서는 PDF와 마킹 파일을 함께 선택하거나 마킹 불러오기를 이용하세요.'};
+ try{
+  const dir=await folderFor(source);
+  if(!dir)return {};
+  $('progress').textContent='같은 폴더에서 마킹을 찾는 중…';
+  const stem=source.name.replace(/\.pdf$/i,'');
+  const preferred=[stem+'.gmask',stem+'.mask',source.name+'.gmask',source.name+'.mask',stem+'.json'];
+  async function read(handle){
+   const file=await handle.getFile();
+   return {handle,list:await readMarks(file,info),file};
+  }
+  // Fast path for the default save name. Invalid files are never attached
+  // as save targets. A manually renamed set must also match the PDF hash.
+  let invalid=false;
+  const tried=new Set();
+  for(const name of preferred){
+   const handle=await fileIn(dir,name).catch(err=>{if(err.name!=='TypeMismatchError')throw err});
+   if(!handle)continue;
+   tried.add(handle.name);
+   try{return await read(handle)}catch{invalid=true}
+  }
+  const matches=[];
+  for await(const handle of dir.values()){
+   if(handle.kind!=='file'||tried.has(handle.name)||!/\.(gmask|mask)$/i.test(handle.name))continue;
+   try{
+    const file=await handle.getFile();
+    if(file.size>50*1024*1024)continue;
+    // Reject unrelated large sets from their header before parsing geometry.
+    const head=await file.slice(0,4096).text();
+    const hash=head.match(/"sha256"\s*:\s*"([0-9a-f]{64})"/i);
+    if(hash&&hash[1]!==info.sha256)continue;
+    await readMarks(file,info);
+    if(handle.name.toLowerCase()===(stem+'.gmask').toLowerCase())return await read(handle);
+    matches.push(handle);
+   }catch{ /* An unrelated file must not prevent the PDF from opening. */ }
+  }
+  const chosen=matches.length>1?await chooseSidecar(matches):matches[0];
+  if(chosen)return await read(chosen);
+  if(invalid)return {warning:'같은 이름의 마킹이 손상됐거나 다른 PDF용이라 적용하지 않았습니다.'};
+  return {};
+ }catch{
+  return {warning:'폴더에서 마킹을 읽지 못했습니다. 마킹 불러오기를 이용하세요.'};
+ }
+}
+
 async function openFiles(files,handles=[],options={}){
  if(busy||saving||!files.length)return;
  saveMenu(false);
  cancelGesture();
  const pdf=files.find(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
- const mask=files.find(f=>/\.(gmask|json)$/i.test(f.name));
+ const mask=files.find(f=>/\.(gmask|mask|json)$/i.test(f.name));
  if(files.length!==Number(!!pdf)+Number(!!mask)||mask===pdf)
   return tell('PDF 한 개와 마킹 파일 한 개까지 선택할 수 있습니다.',true);
  if(!pdf&&current)return changeSet({file:mask});
@@ -2204,10 +2334,17 @@ async function openFiles(files,handles=[],options={}){
   let nextMarks=mask?await readMarks(mask,nextInfo):[];
   if(doc&&dirty()&&!confirm('저장하지 않은 마킹이 있습니다. 변경 사항을 버리고 새 파일을 여시겠습니까?'))return;
   let nextBook=options.book||null,linked=null,notice='';
-  if(pdf&&root&&!options.loose){
+  const managed=pdf&&root&&!options.loose;
+  const existing=managed&&(nextBook||books.find(b=>b.meta.sha256===nextInfo.sha256));
+  const trashed=managed&&!existing&&removed.find(b=>b.meta.sha256===nextInfo.sha256);
+  let side={};
+  if(pdf&&!mask&&!existing&&!trashed){
+   side=await findSidecar(handles[files.indexOf(pdf)],nextInfo);
+   if(side.list)nextMarks=side.list;
+  }
+  if(managed){
    $('progress').textContent='서재에 교재를 등록하는 중…';
-   nextBook=nextBook||books.find(b=>b.meta.sha256===nextInfo.sha256);
-   const trashed=removed.find(b=>b.meta.sha256===nextInfo.sha256);
+   nextBook=existing;
    if(!nextBook&&trashed){
     if(!confirm('휴지통에 있는 교재입니다. 기존 마킹과 함께 복원할까요?'))return;
     await changeMeta(trashed,'restore');await updateIndex();nextBook=trashed;
@@ -2234,6 +2371,8 @@ async function openFiles(files,handles=[],options={}){
   }
   markHandle=mask&&/\.gmask$/i.test(mask.name)?handles[files.indexOf(mask)]||null:null;
   if(linked)markHandle=linked.maskHandle;
+  else if(side.handle&&/\.gmask$/i.test(side.handle.name))markHandle=side.handle;
+  autoSource=!linked&&side.handle&&markHandle?side.file:null;
   saveStatus();
   history=[];future=[];marks=nextMarks;saved=marks;
   selected=null;preview=false;opened.clear();
@@ -2243,7 +2382,10 @@ async function openFiles(files,handles=[],options={}){
   $('thumbs').children[page-1]?.scrollIntoView({block:'nearest'});
   await draw(true);
   if(current)schedule();
-  if(notice)tell(notice);
+  if(side.warning)tell(side.warning,true);
+  else if(side.list)tell((notice?notice+' ':'')+side.file.name+' · 마킹 '+marks.length+'개 자동 적용');
+  else if(side.hint)tell((notice?notice+' ':'')+side.hint);
+  else if(notice)tell(notice);
   else if(mask)tell('마킹 '+marks.length+'개를 불러왔습니다.');
  }catch(err){
   if(!(err instanceof UserError))console.warn(err);
@@ -2259,12 +2401,13 @@ async function pick(input,loose=false){
  $(input).dataset.loose=String(loose);
  if(typeof window.showOpenFilePicker!=='function')return $(input).click();
  const pdf=input==='file';
- const opts={multiple:false,types:pdf?[{description:'PDF 교재',accept:{'application/pdf':['.pdf']}}]:
-  [maskType,{description:'JSON 마킹',accept:{'application/json':['.json']}}]};
+ const maskTypes={'application/octet-stream':['.gmask','.mask'],'application/json':['.json']};
+ const opts={multiple:pdf,types:pdf?[{description:'PDF 교재 및 마킹',accept:{'application/pdf':['.pdf'],...maskTypes}}]:
+  [{description:'가림노트 마킹',accept:maskTypes}]};
  if(!pdf&&(markHandle||pdfHandle))opts.startIn=markHandle||pdfHandle;
  try{
-  const [handle]=await window.showOpenFilePicker(opts);
-  await openFiles([await handle.getFile()],[handle],{loose});
+  const handles=await window.showOpenFilePicker(opts);
+  await openFiles(await Promise.all(handles.map(h=>h.getFile())),handles,{loose});
  }catch(err){
   if(err.name==='AbortError')return;
   if(err.name==='SecurityError'||err.name==='TypeError')$(input).click();

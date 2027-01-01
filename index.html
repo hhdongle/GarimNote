@@ -97,7 +97,7 @@ dialog p{line-height:1.9;background:var(--paper);border-radius:10px;padding:13px
 #pwd{width:100%;padding:10px 12px;margin:18px 0;border-radius:8px;border:1px solid #ccd1df}
 @media(max-width:1020px){nav{flex-wrap:wrap;height:auto;min-height:56px;padding:7px 10px;gap:5px}.modes{position:static;transform:none}header{padding:0 14px;gap:7px}.ready #helpBtn span,#changed{display:none}#helpBtn{padding:0 7px}.ready .brand span{display:none}.group{gap:3px}#tools .sep{margin:0 2px}}
 @media(max-width:820px){.ready #name,.ready header .sep,#tools .sep,#helpBtn span,#hint{display:none}#tools{justify-content:center;width:100%}#mat{padding:14px}.modes button{padding:0 9px}aside{position:absolute;top:0;bottom:0;left:0;z-index:2;box-shadow:3px 0 12px #22243818}nav{justify-content:space-around}footer{justify-content:center;height:35px}.ready header{height:54px;padding:0 8px}header button{padding:0 8px;font-size:12px}.brand{font-size:17px;gap:7px}.brand svg{width:28px;height:28px}.secure{font-size:11px}.intro h1{font-size:23px}.intro p{font-size:14px}.hint{font-size:12px}}
-@media(max-width:510px){.ready #helpBtn,.ready header .group .icon,#reset span,.secure{display:none}.dropbox{padding:34px 18px 40px}#tools .square{width:32px}#pageNo{width:38px}.modes button{font-size:12px;padding:0 6px}.modes svg{display:none}nav .group{gap:1px}#welcome{padding:20px 12px}}
+@media(max-width:510px){.ready #helpBtn,.ready header .group .icon,.secure{display:none}.dropbox{padding:34px 18px 40px}#tools .square{width:32px}#pageNo{width:38px}.modes button{font-size:12px;padding:0 6px}.modes svg{display:none}nav .group{gap:1px}#welcome{padding:20px 12px}}
 
 #saveGroup{display:flex;position:relative}
 #save{border-radius:9px 0 0 9px;padding-right:10px}
@@ -113,6 +113,9 @@ dialog p{line-height:1.9;background:var(--paper);border-radius:10px;padding:13px
 nav{gap:8px}
 .modes{position:static;transform:none}
 #markTools{display:flex;align-items:center;gap:14px;justify-content:center}
+#studyActions{gap:6px}
+#studyActions button{padding-inline:10px}
+#studyActions .icon{width:16px;height:16px}
 #widthTools{display:flex;align-items:center;gap:7px;color:#49516b;font-size:13px;white-space:nowrap}
 #widthTools output{font-variant-numeric:tabular-nums;min-width:40px;background:var(--light);color:var(--accent);padding:3px 6px;border-radius:6px;font-weight:600;text-align:center}
 #thickness{width:clamp(90px,9vw,144px);accent-color:var(--accent);margin:0;cursor:pointer;height:26px}
@@ -397,6 +400,10 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <button id="tapWord" aria-pressed="true">단어</button>
 <button id="tapPhrase" aria-pressed="false" title="문구 · Shift를 눌러 일시적으로 사용">문구</button>
 </div>
+<div id="studyActions" class="group" role="group" aria-label="현재 페이지 정답" hidden>
+<button id="revealAll" class="primary" data-i="eye" title="현재 페이지의 정답 모두 보기">모두 보기</button>
+<button id="reset" class="plain" data-i="refresh" title="현재 페이지의 정답 모두 가리기">모두 가리기</button>
+</div>
 <div id="widthTools">
 <label for="thickness">두께</label>
 <input id="thickness" type="range" min="2" max="64" step="1" value="16" title="선 두께 조절">
@@ -407,7 +414,6 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <button class="square" id="undo" data-i="undo" title="실행 취소 (Ctrl+Z)"></button>
 <button class="square" id="redo" data-i="redo" title="다시 실행 (Ctrl+Y)"></button>
 <button class="square" id="del" data-i="delete" title="선택한 마킹 삭제 (Delete)"></button>
-<button id="reset" hidden data-i="refresh" title="모두 가리기"><span>모두 가리기</span></button>
 <i class="sep"></i>
 <button class="square" id="minus" data-i="minus" title="축소"></button><span id="scale"></span>
 <button class="square" id="plus" data-i="plus" title="확대"></button>
@@ -418,7 +424,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <aside><h2>페이지</h2><div id="thumbs"></div></aside>
 <div id="viewport"><div id="mat"><div id="paper"><canvas></canvas><div id="overlay"></div></div></div></div>
 </div>
-<footer class="loaded"><span id="hint"></span><span id="counts"></span></footer>
+<footer class="loaded"><span id="hint"></span><span id="counts" role="status"></span></footer>
 <input id="file" type="file" accept="application/pdf,.pdf,.gmask,.mask,.json" multiple hidden>
 <input id="markFile" type="file" accept=".gmask,.mask,.json" hidden>
 <div id="toast" hidden role="status"></div><div id="progress" hidden>교재를 여는 중…</div><div id="drag" hidden>파일을 놓아 열기</div>
@@ -451,7 +457,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <li>그린 선을 클릭하면 두께를 다시 조절할 수 있습니다. Esc로 선택을 해제하세요. 사각형은 모서리를 잡아 크기를 바꿉니다.</li>
 <li>마킹을 끌어 이동하거나 Delete로 삭제하세요. 기존 마킹 위에서 새로 그리려면 Alt를 누른 채 시작하세요.</li>
 <li>마킹을 선택하고 <b>Ctrl+C</b>로 복사한 뒤 원하는 페이지에서 <b>Ctrl+V</b>로 붙여넣으세요. 같은 위치에 마킹이 있으면 조금 비켜 붙습니다. 복사한 마킹은 현재 탭에서만 사용할 수 있습니다.</li>
-<li><b>학습 미리보기</b>에서 가린 곳을 클릭하면 정답이 보이고, 다시 클릭하면 가려집니다.</li>
+<li><b>학습 미리보기</b>에서 가린 곳을 누르면 정답을 하나씩 확인하거나 다시 가릴 수 있습니다. <b>모두 보기</b>와 <b>모두 가리기</b>는 현재 페이지에만 적용됩니다.</li>
 <li>마킹 세트는 상단에서 선택합니다. <b>마킹 불러오기</b>는 새 세트를 추가합니다. 저장 옆 ▾에서 빈 세트를 만들거나 마킹을 내보낼 수 있습니다. Ctrl + Shift + S는 현재 내용을 새 세트에만 저장합니다. 이미 자동 저장된 내용은 그대로 유지됩니다.</li>
 <li>PDF가 있는 폴더를 처음에 한 번 선택하면 이후에는 같은 폴더의 마킹을 찾아 적용합니다. <b>교재.pdf</b>에는 <b>교재.gmask</b>를 우선 사용하며, 다른 이름으로 저장한 마킹도 PDF와 일치하는지 확인합니다. 이미 서재에 등록한 교재는 사용 중인 마킹 세트가 우선입니다.</li>
 <li>폴더 읽기를 지원하지 않거나 권한을 건너뛴 경우에는 PDF와 마킹 파일을 함께 선택하거나 끌어 놓으세요.</li>
@@ -1095,17 +1101,24 @@ function controls(){
  $('redo').disabled=!future.length;
  $('del').disabled=!selected;
  for(const id of ['undo','redo','del'])$(id).hidden=preview;
- $('reset').hidden=!preview;
- $('reset').disabled=!opened.size;
- $('hint').textContent=preview?'가린 부분을 클릭하면 정답이 보입니다. 다시 클릭하면 가려집니다.':
+ $('studyActions').hidden=!preview;
+ $('hint').textContent=preview?'한 곳씩 눌러 확인하거나 현재 페이지의 정답을 한꺼번에 보세요.':
  activeLine()?'두께 조절 · 드래그로 이동 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
  selected?'드래그로 이동 · 모서리로 크기 조절 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
   tool==='tap'?'글자에 마우스를 올려 점선 확인 · 클릭 또는 터치로 가리기 · Shift로 문구':
   tool==='flat'?'세로 펜촉으로 드래그 · Shift로 수평선 · 선을 클릭해 두께 수정':
  tool==='spray'?'드래그로 가리기 · Shift로 수평선 · 선을 클릭해 두께 수정':'사각형으로 가릴 부분을 드래그하세요.';
  const totals=new Map();
- for(const m of marks)totals.set(m.page,(totals.get(m.page)||0)+1);
- $('counts').innerHTML='현재 페이지 <b>'+(totals.get(page)||0)+'</b>개　 ·　 전체 마킹 <b>'+marks.length+'</b>개';
+ let revealed=0;
+ for(const m of marks){
+  totals.set(m.page,(totals.get(m.page)||0)+1);
+  if(preview&&m.page===page&&opened.has(m.id))revealed++;
+ }
+ const count=totals.get(page)||0;
+ $('revealAll').disabled=revealed===count;
+ $('reset').disabled=revealed===0;
+ const progress=preview?'<b>'+revealed+' / '+count+'</b>개 공개':'<b>'+count+'</b>개';
+ $('counts').innerHTML='현재 페이지 '+progress+'　 ·　 전체 마킹 <b>'+marks.length+'</b>개';
  for(const el of $('thumbs').children){
   const n=Number(el.dataset.page);
   el.classList.toggle('active',n===page);
@@ -1346,7 +1359,18 @@ function mode(study){
 }
 on('spray',()=>{tool='spray';mode(false)});
 on('flat',()=>{tool='flat';mode(false)});
-on('edit',()=>{tool='rect';mode(false)});on('study',()=>mode(true));on('reset',()=>mode(true));
+on('edit',()=>{tool='rect';mode(false)});
+on('study',()=>{if(!preview)mode(true)});
+function showPageAnswers(show){
+ if(!preview||busy)return;
+ for(const m of marks){
+  if(m.page!==page)continue;
+  if(show)opened.add(m.id);else opened.delete(m.id);
+ }
+ paint();
+}
+on('revealAll',()=>showPageAnswers(true));
+on('reset',()=>showPageAnswers(false));
 on('undo',()=>replay(history,future));on('redo',()=>replay(future,history));on('del',remove);
 
 // Render only the current page at reading resolution. Thumbnails use a separate queue.

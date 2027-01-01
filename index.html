@@ -72,7 +72,15 @@ aside h2{margin:0;padding:16px 20px 9px;font-size:13px;color:#60667d}
 .mask.picked{outline:1.5px solid #4031ce;outline-offset:2px;background:#6053da}
 .handle{position:absolute;width:10px;height:10px;border:1.5px solid #493cd3;background:white;border-radius:3px}
 .nw,.se{cursor:nwse-resize}.ne,.sw{cursor:nesw-resize}
-.nw,.ne{top:-6px}.sw,.se{bottom:-6px}.nw,.sw{left:-6px}.ne,.se{right:-6px}
+/* Keep the eight handles separate even on a very short word. */
+.handle:is(.n,.s,.w,.e){border-radius:50%;background:#493cd3;border:1.5px solid white;box-shadow:0 0 0 1px #493cd3}
+.handle:is(.n,.s){left:calc(50% - 5px);cursor:ns-resize}
+.handle:is(.w,.e){top:calc(50% - 5px);cursor:ew-resize}
+.handle:is(.nw,.n,.ne){top:min(-6px,50% - 16px)}
+.handle:is(.sw,.s,.se){bottom:min(-6px,50% - 16px)}
+.handle:is(.nw,.w,.sw){left:min(-6px,50% - 16px)}
+.handle:is(.ne,.e,.se){right:min(-6px,50% - 16px)}
+.handle:hover{box-shadow:0 0 0 2px #493cd3}
 #overlay.study{cursor:default;touch-action:pan-x pan-y pinch-zoom}
 .study .mask{cursor:pointer}
 .mask.open{background:transparent;outline:1px dashed #6357dd;box-shadow:none}
@@ -527,8 +535,8 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
 <li>서재에서는 마킹을 2초 후 자동 저장합니다. <b>내 서재</b>로 돌아갈 때도 저장합니다. 폴더 연결이 끊어지면 같은 폴더를 선택하세요.</li>
 <li><b>스프레이</b>는 둥근 펜촉으로, <b>일자펜</b>은 세로로 긴 펜촉으로 그립니다. 두께를 조절한 뒤 드래그하세요. Shift를 누른 채 그리면 수평선이 됩니다.</li>
 <li><b>탭 마킹</b>에서 글자 위에 마우스를 올려 점선 범위를 확인하고 클릭하세요. 터치 화면에서는 글자를 바로 누르세요. <b>문구</b>를 선택하거나 Shift를 누르면 같은 줄의 가까운 단어 하나까지 함께 가립니다.</li>
-<li>스캔본은 글자 모양과 간격을 분석합니다. 표나 붙어 있는 글자의 범위가 맞지 않으면 모서리로 조절하거나 사각형을 직접 그리세요.</li>
-<li>그린 선을 클릭하면 두께를 다시 조절할 수 있습니다. Esc로 선택을 해제하세요. 사각형은 모서리를 잡아 크기를 바꿉니다.</li>
+<li>스캔본은 글자 모양과 간격을 분석합니다. 표나 붙어 있는 글자의 범위가 맞지 않으면 조절점으로 크기를 맞추거나 사각형을 직접 그리세요.</li>
+<li>그린 선을 클릭하면 두께를 다시 조절할 수 있습니다. Esc로 선택을 해제하세요. 사각형의 <b>좌우 가운데 점</b>은 너비만, <b>위아래 가운데 점</b>은 높이만 조절합니다. 모서리를 끌면 너비와 높이가 함께 바뀝니다.</li>
 <li>마킹을 끌어 이동하거나 Delete로 삭제하세요. 기존 마킹 위에서 새로 그리려면 Alt를 누른 채 시작하세요.</li>
 <li>마킹을 선택하고 <b>Ctrl+C</b>로 복사한 뒤 원하는 페이지에서 <b>Ctrl+V</b>로 붙여넣으세요. 같은 위치에 마킹이 있으면 조금 비켜 붙습니다. 복사한 마킹은 현재 탭에서만 사용할 수 있습니다.</li>
 <li><b>학습 미리보기</b>에서 가린 곳을 누르면 정답을 하나씩 확인하거나 다시 가릴 수 있습니다. <b>모두 보기</b>와 <b>모두 가리기</b>는 현재 페이지에만 적용됩니다.</li>
@@ -1280,7 +1288,7 @@ function controls(){
  $('studyActions').hidden=!preview||answerMode;
  $('hint').textContent=answerMode?'번호를 누르면 아래 정답이, 정답을 누르면 본문의 가림막이 표시됩니다.':preview?'한 곳씩 눌러 확인하거나 현재 페이지의 정답을 한꺼번에 보세요.':
  activeLine()?'두께 조절 · 드래그로 이동 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
- selected?'드래그로 이동 · 모서리로 크기 조절 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
+ selected?'좌우 점은 너비만 · 위아래 점은 높이만 · 모서리는 둘 다 · 드래그로 이동 · Delete로 삭제':
   tool==='tap'?'글자에 마우스를 올려 점선 확인 · 클릭 또는 터치로 가리기 · Shift로 문구':
   tool==='flat'?'세로 펜촉으로 드래그 · Shift로 수평선 · 선을 클릭해 두께 수정':
  tool==='spray'?'드래그로 가리기 · Shift로 수평선 · 선을 클릭해 두께 수정':'사각형으로 가릴 부분을 드래그하세요.';
@@ -1322,9 +1330,11 @@ function paint(){
   }else if(m.id===selected){
    el.classList.add('picked');
    el.style.zIndex=1;
-   for(const dir of ['nw','ne','sw','se']){
+   for(const dir of ['nw','n','ne','w','e','sw','s','se']){
     const h=document.createElement('span');
-    h.className='handle '+dir;h.dataset.dir=dir;el.append(h);
+    h.className='handle '+dir;h.dataset.dir=dir;
+    h.title=dir.length===2?'너비와 높이 조절':dir==='w'||dir==='e'?'너비만 조절':'높이만 조절';
+    el.append(h);
    }
   }
   overlay.append(el);
@@ -1433,7 +1443,7 @@ overlay.onpointerdown=e=>{
  }
  const el=old?overlay.querySelector('.picked'):document.createElement('div');
  if(!old){el.className='mask';position(el,current);overlay.append(el)}
- gesture={id:e.pointerId,r,x,y,old,current,el,dir:e.target.dataset.dir};
+ gesture={id:e.pointerId,r,x,y,old,current,el,dir:e.target.dataset.dir,sx:e.clientX,sy:e.clientY};
  overlay.setPointerCapture(e.pointerId);
 };
 overlay.onpointermove=e=>{
@@ -1480,13 +1490,19 @@ overlay.onpointermove=e=>{
   m.left=clamp(old.left+(a-x),0,1-old.width);
   m.top=clamp(old.top+(b-y),0,1-old.height);
  }else{
-  const w=dir.includes('w'),n=dir.includes('n');
-  const right=old.left+old.width,bottom=old.top+old.height;
+  // A handle can start outside the page. Clamp the moving edge, not the pointer.
+  const dx=(e.clientX-gesture.sx)/r.width,dy=(e.clientY-gesture.sy)/r.height;
   const minW=Math.min(old.width,6/r.width),minH=Math.min(old.height,6/r.height);
-  a=w?clamp(old.left+a-x,0,right-minW):clamp(right+a-x,old.left+minW,1);
-  b=n?clamp(old.top+b-y,0,bottom-minH):clamp(bottom+b-y,old.top+minH,1);
-  m.left=w?a:old.left;m.top=n?b:old.top;
-  m.width=w?right-a:a-old.left;m.height=n?bottom-b:b-old.top;
+  if(dir.includes('w')){
+   const right=old.left+old.width;
+   m.left=clamp(old.left+dx,0,right-minW);
+   m.width=right-m.left;
+  }else if(dir.includes('e'))m.width=clamp(old.width+dx,minW,1-old.left);
+  if(dir.includes('n')){
+   const bottom=old.top+old.height;
+   m.top=clamp(old.top+dy,0,bottom-minH);
+   m.height=bottom-m.top;
+  }else if(dir.includes('s'))m.height=clamp(old.height+dy,minH,1-old.top);
  }
  position(el,m);
 };

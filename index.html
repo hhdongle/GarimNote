@@ -289,6 +289,22 @@ button.danger:hover:not(:disabled){background:#fff0f1}
  #printSheets>*{display:block;margin:0;padding:0;border:0;break-inside:avoid;break-after:page;object-fit:contain}
  #printSheets>:last-child{break-after:auto}
 }
+#reader{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+#answerDock{flex:none;display:flex;flex-direction:column;max-height:31%;border-top:1px solid var(--line);background:#fff;padding:10px 16px 12px;gap:8px}
+body:has(#answerDock:not([hidden])) #toast{bottom:36%}
+#answerDock h2{font-size:14px;margin:0;display:flex;align-items:center;gap:7px}
+#answerCount{font-size:12px;color:var(--accent);background:var(--light);border-radius:10px;padding:1px 8px}
+#answerList{display:flex;align-items:center;flex-wrap:wrap;overflow:auto;gap:8px;padding:3px;color:var(--sub);font-size:13px;overscroll-behavior:contain}
+.answerItem{height:auto;min-height:42px;max-width:100%;padding:6px 11px;border:1px solid #dfe2ef;background:white;gap:10px}
+.answerItem b{font-size:14px;color:var(--accent)}
+.answerItem canvas{min-width:0;object-fit:contain;height:auto;max-height:88px}
+.answerBadge{position:absolute;padding:0;z-index:2;background:#5143cc;border:0;color:white;font:600 14px Arial,sans-serif;border-radius:4px;letter-spacing:0}
+.answerBadge:hover:not(:disabled),.answerBadge.linked{background:#251965;box-shadow:0 0 0 2px #ffc14b}
+.answerItem.linked{border-color:#6354de;box-shadow:0 0 0 2px #e6e1ff}
+@media(max-width:1400px){.ready #markTools{flex-wrap:wrap}}
+@media(max-width:780px){#study .longName{display:none}#study{gap:4px}}
+@media(max-width:610px){.ready nav .modes button{padding-inline:5px;font-size:12px}.ready nav .modes .icon{display:none}#answerDock{padding:6px 9px;gap:3px}#answerList{gap:5px}}
+@media(max-width:370px){.ready nav .modes button{padding-inline:3px;letter-spacing:-.065em}}
 </style>
 </head>
 <body>
@@ -413,7 +429,8 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <button id="spray" data-i="spray" title="자유롭게 선 그리기 (Shift로 수평선)">스프레이</button>
 <button id="flat" data-i="flat" title="일자펜으로 세로 펜촉을 끌어 가리기 (Shift로 수평선)">일자펜</button>
 <button id="edit" data-i="rect">사각형</button>
-<button id="tap" data-i="tap" title="탭 마킹 · 글자 위에 마우스를 올려 확인한 뒤 클릭하세요">탭 마킹</button><button id="study" data-i="eye">학습 미리보기</button>
+<button id="tap" data-i="tap" title="탭 마킹 · 글자 위에 마우스를 올려 확인한 뒤 클릭하세요">탭 마킹</button><button id="study" data-i="eye" title="학습 미리보기"><span>학습<span class="longName"> 미리보기</span></span></button>
+<button id="answerKey" data-i="keyList" title="정답지 · 마킹에 번호를 붙이고 아래에 정답 표시">정답지</button>
 </div>
 <div id="tapOptions" role="group" aria-label="탭 마킹 범위" hidden>
 <button id="tapWord" aria-pressed="true">단어</button>
@@ -441,7 +458,13 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 </nav>
 <div class="loaded" id="work">
 <aside><h2>페이지</h2><div id="thumbs"></div></aside>
+<div id="reader">
 <div id="viewport"><div id="mat"><div id="paper"><canvas></canvas><div id="overlay"></div></div></div></div>
+<section id="answerDock" hidden aria-label="현재 페이지 정답">
+ <h2>정답 <span id="answerCount"></span></h2>
+ <div id="answerList"></div>
+</section>
+</div>
 </div>
 <footer class="loaded"><span id="hint"></span><span id="counts" role="status"></span></footer>
 <input id="file" type="file" accept="application/pdf,.pdf,.gmask,.mask,.json" multiple hidden>
@@ -473,6 +496,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
    <select id="printMode">
     <option value="mask">학습용 · 정답 모두 가리기</option>
     <option value="blank">필기용 · 흰색 빈칸으로 바꾸기</option>
+    <option value="key">정답지 · 번호와 하단 정답 이미지</option>
     <option id="printStudy" value="study">현재 학습 상태 · 확인한 정답만 표시</option>
     <option value="original">원본 · 가림막 없이 인쇄</option>
    </select>
@@ -512,6 +536,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <li>PDF가 있는 폴더를 처음에 한 번 선택하면 이후에는 같은 폴더의 마킹을 찾아 적용합니다. <b>교재.pdf</b>에는 <b>교재.gmask</b>를 우선 사용하며, 다른 이름으로 저장한 마킹도 PDF와 일치하는지 확인합니다. 이미 서재에 등록한 교재는 사용 중인 마킹 세트가 우선입니다.</li>
 <li>폴더 읽기를 지원하지 않거나 권한을 건너뛴 경우에는 PDF와 마킹 파일을 함께 선택하거나 끌어 놓으세요.</li>
 <li>같은 탭에서 새로고침하면 열어 둔 PDF와 작업 위치를 복원합니다. 저장 전에는 F5 또는 Ctrl+R로 현재 페이지만 다시 그립니다. 파일 접근 권한이 없으면 다시 연결하거나 같은 PDF를 선택하세요. <b>내 서재</b>로 돌아가면 복원 정보가 지워집니다. 작업을 마칠 때는 마킹을 저장하세요.</li>
+<li><b>정답지</b>에서는 위에서 아래로, 같은 줄은 왼쪽부터 번호를 매깁니다. 본문의 번호와 하단 정답 이미지를 눌러 서로의 위치를 확인하세요. 인쇄에서도 번호와 정답을 함께 출력할 수 있습니다.</li>
 <li><b>인쇄</b> 또는 Ctrl+P로 출력 내용과 페이지를 선택하세요. 학습용은 정답을 모두 가리고 필기용은 흰색 빈칸으로 만듭니다. 학습 미리보기에서는 확인한 정답만 보이게 인쇄할 수도 있습니다. 브라우저 메뉴에서 바로 인쇄하면 현재 한 쪽의 정답을 모두 가려 출력합니다.</li>
 <li><b>PDF만 열기</b>를 선택하면 서재에 복사하지 않습니다. 이때는 Ctrl + S로 마킹 파일을 직접 저장하세요.</li>
 </ol>
@@ -521,6 +546,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <script type="module">
 const $=id=>document.getElementById(id), on=(id,fn)=>$(id).addEventListener('click',fn);
 const icons={
+ keyList:'M9 6h12M9 12h12M9 18h12M3 5h1v3M3 11h2l-2 3h2M3 17h2v3H3',
  printer:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
  tap:'M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4M4 15v4a1 1 0 0 0 1 1h4m1-10 10 4-4 2-2 4z',
  sliders:'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M14 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM19 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM10 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
@@ -671,7 +697,7 @@ function strokeElement(m,picked=false){
  svg.dataset.id=m.id;
  svg.classList.toggle('flat',m.nib==='flat');
  if(picked){svg.classList.add('picked');svg.style.zIndex=1}
- if(preview&&opened.has(m.id))svg.classList.add('open');
+ if(preview&&!answerMode&&opened.has(m.id))svg.classList.add('open');
  for(const cls of picked?['edge','gap','ink']:['ink']){
   const path=document.createElementNS(svg.namespaceURI,'path');
   path.classList.add(cls);svg.append(path);
@@ -1135,6 +1161,103 @@ for(const [key,value] of [['tapWord',false],['tapPhrase',true]])on(key,()=>{
 });
 
 
+// Coordinates below use the rotated PDF viewport at scale 1. Both the
+// on-screen key and printed key use the same row order and stroke geometry.
+function answerItems(list,base){
+ const {width:W,height:H}=base;
+ const items=list.map(m=>{
+  const {minX,minY,maxX,maxY}=markBounds(m);
+  const dy=isLine(m)?m.weight/2:0,dx=m.nib==='flat'?nibWidth(m.weight)/2:dy;
+  const x=Math.max(0,minX*W-dx),y=Math.max(0,minY*H-dy);
+  const w=Math.min(W,maxX*W+dx)-x,h=Math.min(H,maxY*H+dy)-y;
+  let cx=x+w/2,cy=y+h/2;
+  if(isLine(m)){
+   // Anchor the number on the stroke, even for a curved or diagonal line.
+   let best=Infinity;
+   for(let i=0;i<m.points.length;i++){
+    const a=m.points[i],b=m.points[i+1]||a;
+    const u=a[0]*W,v=a[1]*H,du=(b[0]-a[0])*W,dv=(b[1]-a[1])*H;
+    const t=clamp(((x+w/2-u)*du+(y+h/2-v)*dv)/(du*du+dv*dv||1),0,1);
+    const px=u+t*du,py=v+t*dv,d=(px-x-w/2)**2+(py-y-h/2)**2;
+    if(d<best){best=d;cx=px;cy=py}
+   }
+  }
+  return {m,x,y,w,h,cx,cy};
+ }).sort((a,b)=>a.y-b.y||a.x-b.x);
+ const rows=[];
+ for(const a of items){
+  const row=rows.at(-1),first=row?.[0];
+  if(first&&a.y-first.y<=.48*Math.min(first.h,a.h))row.push(a);
+  else rows.push([a]);
+ }
+ return rows.flatMap(row=>row.sort((a,b)=>a.x-b.x)).map((a,i)=>({...a,label:'('+(i+1)+')'}));
+}
+function answerCrop(src,base,a){
+ const {x,y,w,h,m}=a;
+ const ratio=Math.min(src.width/base.width,src.height/base.height,1500/w,480/h);
+ const c=document.createElement('canvas');
+ c.width=Math.max(1,Math.ceil(w*ratio));c.height=Math.max(1,Math.ceil(h*ratio));
+ const ctx=c.getContext('2d');
+ const sx=src.width/base.width,sy=src.height/base.height;
+ ctx.drawImage(src,x*sx,y*sy,w*sx,h*sy,0,0,c.width,c.height);
+ if(isLine(m)){
+  ctx.setTransform(c.width/w,0,0,c.height/h,-x*c.width/w,-y*c.height/h);
+  ctx.globalCompositeOperation='destination-in';
+  drawInk(ctx,base,[m],'mask');
+ }
+ return c;
+}
+const dock=$('answerDock'),answerList=$('answerList');
+let answerMode=false,answerFocus=null;
+function focusAnswer(id,fromList){
+ answerFocus=id;
+ const badge=[...overlay.querySelectorAll('.answerBadge')].find(el=>el.dataset.id===id);
+ const item=[...answerList.children].find(el=>el.dataset.id===id);
+ if(!badge||!item)return;
+ for(const el of document.querySelectorAll('.answerBadge.linked,.answerItem.linked'))el.classList.remove('linked');
+ badge.classList.add('linked');item.classList.add('linked');
+ (fromList?badge:item).scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function renderAnswers(){
+ overlay.querySelectorAll('.answerBadge').forEach(el=>el.remove());
+ dock.hidden=!answerMode;
+ const src=paper.firstElementChild;
+ if(!answerMode||!shownPage||paper.style.visibility==='hidden'||Number(src.dataset.page)!==page){
+  $('answerCount').textContent='';answerList.replaceChildren();return;
+ }
+ const items=answerItems(marks.filter(m=>m.page===page),pageSize);
+ $('answerCount').textContent=items.length+'개';
+ const entries=document.createDocumentFragment();
+ const badges=document.createDocumentFragment();
+ for(const a of items){
+  const badge=document.createElement('button'),entry=document.createElement('button');
+  badge.className='answerBadge';entry.className='answerItem';
+  badge.dataset.id=entry.dataset.id=a.m.id;
+  badge.textContent=a.label;
+  badge.title=a.label+' 정답 보기';entry.title=a.label+' 가림막으로 이동';
+  const size=clamp(a.h*scale*.72,11,17);
+  const width=Math.min(paper.clientWidth,Math.ceil((a.label.length*.59+.4)*size));
+  const height=Math.ceil(size*1.2);
+  badge.style.cssText='font-size:'+size+'px;width:'+width+'px;height:'+height+'px;left:'+
+   clamp(a.cx*scale-width/2,0,paper.clientWidth-width)+'px;top:'+clamp(a.cy*scale-height/2,0,paper.clientHeight-height)+'px';
+  const c=answerCrop(src,pageSize,a);
+  c.style.width=Math.min(560,clamp(a.h*scale,25,85)*a.w/a.h)+'px';
+  const num=document.createElement('b');num.textContent=a.label;
+  entry.append(num,c);
+  if(answerFocus===a.m.id){entry.classList.add('linked');badge.classList.add('linked')}
+  badges.append(badge);entries.append(entry);
+ }
+ if(!items.length)entries.append('이 페이지에는 마킹이 없습니다.');
+ overlay.append(badges);
+ answerList.replaceChildren(entries);
+ if(dock.dataset.page!==String(page))answerList.scrollTop=0;
+ dock.dataset.page=page;
+}
+answerList.onclick=e=>{
+ const entry=e.target.closest('.answerItem');
+ if(entry)focusAnswer(entry.dataset.id,true);
+};
+
 function controls(){
  if(!doc)return;
  $('pageNo').value=page;
@@ -1143,7 +1266,8 @@ function controls(){
  $('next').disabled=page===doc.numPages;
  $('rail').setAttribute('aria-pressed',!rail.hidden);
  tapControls();
- $('study').setAttribute('aria-pressed',preview);
+ $('study').setAttribute('aria-pressed',preview&&!answerMode);
+ $('answerKey').setAttribute('aria-pressed',answerMode);
  $('edit').setAttribute('aria-pressed',!preview&&tool==='rect');
  $('spray').setAttribute('aria-pressed',!preview&&tool==='spray');
  $('flat').setAttribute('aria-pressed',!preview&&tool==='flat');
@@ -1153,8 +1277,8 @@ function controls(){
  $('redo').disabled=!future.length;
  $('del').disabled=!selected;
  for(const id of ['undo','redo','del'])$(id).hidden=preview;
- $('studyActions').hidden=!preview;
- $('hint').textContent=preview?'한 곳씩 눌러 확인하거나 현재 페이지의 정답을 한꺼번에 보세요.':
+ $('studyActions').hidden=!preview||answerMode;
+ $('hint').textContent=answerMode?'번호를 누르면 아래 정답이, 정답을 누르면 본문의 가림막이 표시됩니다.':preview?'한 곳씩 눌러 확인하거나 현재 페이지의 정답을 한꺼번에 보세요.':
  activeLine()?'두께 조절 · 드래그로 이동 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
  selected?'드래그로 이동 · 모서리로 크기 조절 · Ctrl+C / Ctrl+V 복사·붙여넣기 · Delete로 삭제':
   tool==='tap'?'글자에 마우스를 올려 점선 확인 · 클릭 또는 터치로 가리기 · Shift로 문구':
@@ -1169,7 +1293,7 @@ function controls(){
  const count=totals.get(page)||0;
  $('revealAll').disabled=revealed===count;
  $('reset').disabled=revealed===0;
- const progress=preview?'<b>'+revealed+' / '+count+'</b>개 공개':'<b>'+count+'</b>개';
+ const progress=preview&&!answerMode?'<b>'+revealed+' / '+count+'</b>개 공개':'<b>'+count+'</b>개';
  $('counts').innerHTML='현재 페이지 '+progress+'　 ·　 전체 마킹 <b>'+marks.length+'</b>개';
  for(const el of $('thumbs').children){
   const n=Number(el.dataset.page);
@@ -1193,8 +1317,8 @@ function paint(){
   el.dataset.id=m.id;
   position(el,m);
   if(preview){
-   el.classList.toggle('open',opened.has(m.id));
-   el.title='클릭하여 정답 확인 또는 가리기';
+   el.classList.toggle('open',!answerMode&&opened.has(m.id));
+   el.title=answerMode?'하단에서 정답 확인':'클릭하여 정답 확인 또는 가리기';
   }else if(m.id===selected){
    el.classList.add('picked');
    el.style.zIndex=1;
@@ -1205,6 +1329,7 @@ function paint(){
   }
   overlay.append(el);
  }
+ renderAnswers();
  controls();
 }
 function record(next,where=page){
@@ -1402,17 +1527,24 @@ overlay.onclick=e=>{
  if(!preview)return;
  const id=e.target.closest('[data-id]')?.dataset.id;
  if(!id)return;
+ if(answerMode){focusAnswer(id,false);return}
  if(opened.has(id))opened.delete(id);else opened.add(id);
  paint();
 };
-function mode(study){
- cancelGesture();preview=study;selected=null;opened.clear();paint();
+function mode(study,key=false){
+ cancelGesture();
+ if(!study||!preview)opened.clear();
+ preview=study;answerMode=key;answerFocus=null;selected=null;
+ if(key&&!$('toast').classList.contains('error'))$('toast').hidden=true;
+ paint();
+ if(key&&paper.firstElementChild.width<pageSize?.width*1.9)draw();
  if(tapping())prepareTap();else dropTap();
 }
 on('spray',()=>{tool='spray';mode(false)});
 on('flat',()=>{tool='flat';mode(false)});
 on('edit',()=>{tool='rect';mode(false)});
-on('study',()=>{if(!preview)mode(true)});
+on('study',()=>{if(!preview||answerMode)mode(true)});
+on('answerKey',()=>{if(!answerMode)mode(true,true)});
 function showPageAnswers(show){
  if(!preview||busy)return;
  for(const m of marks){
@@ -1487,7 +1619,7 @@ async function draw(top=false,focus=null){
   scale=zoom??Math.min(2.4,Math.max(120,view.clientWidth-pad*2-2)/base.width);
   const w=base.width*scale,h=base.height*scale;
   overlay.style.setProperty('--zoom',scale);
-  const ratio=Math.min(Math.max(1.5,devicePixelRatio),Math.sqrt(14000000/(w*h)),8192/Math.max(w,h));
+  const ratio=Math.min(Math.max(1.5,devicePixelRatio,answerMode?2/scale:0),Math.sqrt(14000000/(w*h)),8192/Math.max(w,h));
   const v=p.getViewport({scale:scale*ratio});
   const canvas=document.createElement('canvas');
   canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);
@@ -1504,8 +1636,10 @@ async function draw(top=false,focus=null){
   await renderJob.promise;
   if(ticket!==drawId)return;
   renderJob=null;
+  canvas.dataset.page=page;
   paper.firstElementChild.replaceWith(canvas);
   paper.style.visibility='visible';
+  if(answerMode)renderAnswers();
   if(tapping())prepareTap();
  }catch(e){
   if(ticket!==drawId||e.name==='RenderingCancelledException')return;
@@ -2138,6 +2272,7 @@ async function home(){
   }else if(dirty()&&!confirm('저장하지 않은 마킹이 있습니다. 변경 사항을 버리고 서재로 돌아갈까요?'))return;
   clearTimeout(autoTimer);protectSource=false;dropTap();++drawId;renderJob?.cancel();renderJob=null;shownPage=null;
   observer?.disconnect();thumbQueue.clear();$('thumbs').replaceChildren();
+  answerMode=false;answerFocus=null;renderAnswers();
   dropReload();
   docTask?.destroy().catch(()=>{});docTask=doc=null;current=null;pdfHandle=markHandle=autoSource=null;
   marks=[];saved=marks;history=[];future=[];selected=null;opened.clear();
@@ -2492,7 +2627,7 @@ async function openFiles(files,handles=[],options={}){
   autoSource=!linked&&side.handle&&markHandle?side.file:null;
   saveStatus();
   history=[];future=[];marks=nextMarks;saved=baseline;
-  selected=null;preview=false;opened.clear();
+  selected=null;preview=false;answerMode=false;answerFocus=null;opened.clear();
   page=current?($('remember').checked?current.meta.page:1):marks.length?marks.reduce((a,m)=>Math.min(a,m.page),doc.numPages):1;
   if(resume)restoreView(resume);
   setControls();
@@ -2572,6 +2707,7 @@ function checkPrint(){
  const pages=printPages();
  $('printConfirm').disabled=!pages.length;
  if(!pages.length)printInfo('1부터 '+doc.numPages+'까지의 페이지를 입력하세요. 예) 1-3, 5',true);
+ else if($('printMode').value==='key')printInfo('교재 '+pages.length+'쪽 · 페이지마다 하단에 정답을 표시합니다. 정답이 많으면 다음 장에 이어집니다.');
  else printInfo('총 '+pages.length+'쪽 · 인쇄 창에서 프린터를 선택하거나 PDF로 저장할 수 있습니다.');
 }
 function showPrint(){
@@ -2580,8 +2716,8 @@ function showPrint(){
  $('printTitle').textContent=current?titleOf(current):identity.name;
  $('printScope').value='current';
  $('printRange').value='';
- $('printMode').value=marks.length?'mask':'original';
- $('printStudy').disabled=!preview;
+ $('printMode').value=answerMode?'key':marks.length?'mask':'original';
+ $('printStudy').disabled=!preview||answerMode;
  const opts=$('printScope').options;
  opts[0].textContent='현재 페이지 ('+page+'쪽)';
  opts[1].textContent='전체 페이지 ('+doc.numPages+'쪽)';
@@ -2592,11 +2728,17 @@ function showPrint(){
 on('printBtn',showPrint);
 $('printScope').onchange=()=>{checkPrint();if(!$('printRange').hidden)$('printRange').focus()};
 $('printRange').oninput=checkPrint;
+$('printMode').onchange=checkPrint;
 function printInk(canvas,base,list,mode){
  if(mode==='original')return;
  const ctx=canvas.getContext('2d');
  ctx.save();
  ctx.setTransform(canvas.width/base.width,0,0,canvas.height/base.height,0,0);
+ drawInk(ctx,base,list,mode);
+ ctx.restore();
+}
+function drawInk(ctx,base,list,mode){
+ ctx.save();
  ctx.lineCap=ctx.lineJoin='round';
  const blank=mode==='blank';
  ctx.fillStyle=ctx.strokeStyle=blank?'white':'#6256dd';
@@ -2632,6 +2774,76 @@ function printInk(canvas,base,list,mode){
  }
  ctx.restore();
 }
+// A numbered worksheet keeps the original page ratio. Extra answer rows
+// continue on sheets of the same size instead of shrinking the text to fit.
+function* outputSheets(src,base,list,mode,n){
+ if(mode!=='key'||!list.length){
+  printInk(src,base,list,mode);
+  yield src;
+  return;
+ }
+ const {width:W,height:H}=base;
+ const items=answerItems(list,base);
+ const unit=Math.min(W/480,H/400,1.25),margin=14*unit,heading=25*unit;
+ const rows=[];
+ let row;
+ for(const a of items){
+  const labelWidth=(a.label.length*6+6)*unit;
+  const factor=Math.min((W-margin*2-labelWidth)/a.w,clamp(a.h,15*unit,40*unit)/a.h);
+  const w=a.w*factor,h=a.h*factor;
+  if(!row||row.x+labelWidth+w>W-margin){
+   row={x:margin,height:0,entries:[]};rows.push(row);
+  }
+  row.entries.push({a,w,h,x:row.x,labelWidth});
+  row.x+=labelWidth+w+15*unit;
+  row.height=Math.max(row.height,h+9*unit,21*unit);
+ }
+ let i=0;
+ while(i<rows.length){
+  const first=i===0,start=i;
+  let used=heading+margin;
+  const limit=first?H*.32:H-margin;
+  while(i<rows.length&&(i===start||used+rows[i].height<=limit))used+=rows[i++].height;
+  const out=document.createElement('canvas');out.width=src.width;out.height=src.height;
+  const ctx=out.getContext('2d');
+  ctx.scale(out.width/W,out.height/H);ctx.fillStyle='white';ctx.fillRect(0,0,W,H);
+  let y=first?H-used:margin;
+  if(first){
+   const fit=y/H;
+   ctx.save();ctx.translate((W-W*fit)/2,0);ctx.scale(fit,fit);
+   ctx.drawImage(src,0,0,W,H);drawInk(ctx,base,list,'mask');
+   ctx.textAlign='center';ctx.textBaseline='middle';
+   for(const a of items){
+    const font=clamp(a.h*.65,8*unit,13*unit);
+    ctx.font='bold '+font+'px Arial';
+    const w=ctx.measureText(a.label).width+3*unit,h=font*1.15;
+    const x=clamp(a.cx,w/2,W-w/2),cy=clamp(a.cy,h/2,H-h/2);
+    ctx.fillStyle='#6256dd';ctx.fillRect(x-w/2,cy-h/2,w,h);
+    ctx.fillStyle='white';ctx.fillText(a.label,x,cy);
+   }
+   ctx.restore();
+  }
+  ctx.fillStyle='#c6c5de';ctx.fillRect(margin,y,W-2*margin,unit);
+  ctx.fillStyle='#29274a';ctx.textBaseline='middle';
+  ctx.font='bold '+11*unit+'px "Malgun Gothic", sans-serif';
+  ctx.fillText(n+'쪽 정답'+(first?'':' (계속)'),margin,y+heading*.55);
+  y+=heading;
+  ctx.font='bold '+10*unit+'px Arial';ctx.fillStyle='#4e40c2';
+  for(const r of rows.slice(start,i)){
+   const center=y+r.height/2;
+   for(const {a,w,h,x,labelWidth} of r.entries){
+    ctx.fillText(a.label,x,center);
+    const crop=answerCrop(src,base,a);
+    ctx.drawImage(crop,x+labelWidth,center-h/2,w,h);
+    crop.width=crop.height=0;
+   }
+   y+=r.height;
+  }
+  yield out;
+  out.width=out.height=0;
+ }
+}
+
 const printSizes=new Set();
 function addSheet(el,base){
  const w=base.width.toFixed(3),h=base.height.toFixed(3);
@@ -2689,14 +2901,16 @@ $('printForm').onsubmit=async e=>{
     await job.task.promise;
     job.task=null;
     if(job.cancelled)break;
-    printInk(canvas,base,byPage.get(n)||[],mode);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(job.cancelled)break;
-    if(!blob)throw new Error('Print image unavailable');
-    const img=new Image();
-    img.src=URL.createObjectURL(blob);
-    addSheet(img,base);
-    await img.decode();
+    for(const sheet of outputSheets(canvas,base,byPage.get(n)||[],mode,n)){
+     const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/png'));
+     if(job.cancelled)break;
+     if(!blob)throw new Error('Print image unavailable');
+     const img=new Image();
+     img.src=URL.createObjectURL(blob);
+     addSheet(img,base);
+     await img.decode();
+     if(job.cancelled)break;
+    }
     progress.value++;
    }finally{if(p!==shownPage)p.cleanup()}
   }
@@ -2728,11 +2942,11 @@ window.addEventListener('beforeprint',()=>{
  const src=paper.firstElementChild,canvas=document.createElement('canvas');
  canvas.width=src.width;canvas.height=src.height;
  canvas.getContext('2d').drawImage(src,0,0);
- printInk(canvas,pageSize,marks.filter(m=>m.page===page),'mask');
- // Use an image here too so printing cannot replay a separate unmasked layer.
- const img=new Image();
- img.src=canvas.toDataURL('image/png');
- addSheet(img,pageSize);
+ for(const sheet of outputSheets(canvas,pageSize,marks.filter(m=>m.page===page),answerMode?'key':'mask',page)){
+  const img=new Image();
+  img.src=sheet.toDataURL('image/png');
+  addSheet(img,pageSize);
+ }
 });
 window.addEventListener('afterprint',clearSheets);
 
@@ -2813,7 +3027,7 @@ function capturePage(){
   const snapshot={
    ref:reloadRef,hash:identity.sha256,name:identity.name,book:current?.dir.name,set:current?.meta.active,
    page,zoom,rail:rail.hidden,scrollX:view.scrollLeft,scrollY:view.scrollTop,
-   preview,tool,tapPhrase,size,revealed:preview?marks.flatMap((m,i)=>opened.has(m.id)?[i]:[]):[],
+   preview,answerMode,tool,tapPhrase,size,revealed:preview?marks.flatMap((m,i)=>opened.has(m.id)?[i]:[]):[],
    masks:pack(identity,marks),baseline:dirty()?pack(identity,saved):null
   };
   sessionStorage.setItem(reloadSlot,JSON.stringify(snapshot));
@@ -2827,7 +3041,7 @@ function restoreView(state){
  page=clamp(Number.isInteger(state.page)?state.page:1,1,doc.numPages);
  zoom=Number.isFinite(state.zoom)?clamp(state.zoom,.15,5):null;
  rail.hidden=innerWidth<=820||!!state.rail;
- preview=!!state.preview;
+ preview=!!state.preview;answerMode=preview&&!!state.answerMode;
  if(['spray','flat','rect','tap'].includes(state.tool))tool=state.tool;
  tapPhrase=!!state.tapPhrase;
  if(Number.isInteger(state.size))size=clamp(state.size,2,64);

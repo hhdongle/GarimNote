@@ -271,6 +271,24 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 
 #copyNote{color:var(--sub);font-size:13px;line-height:1.65;margin:-6px 0 20px}
 #autoLabel.held{color:#96510e}
+#printTitle{margin:3px 0 4px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#printOptions{border:0;padding:0;margin:0;min-width:0}
+#printOptions label{display:block;font-weight:600;margin:18px 0 6px}
+#printOptions select,#printRange{padding:0 10px;width:100%;height:41px;font:inherit;color:inherit;background:white;border:1px solid #cdd2e1;border-radius:8px}
+#printRange{margin-top:8px}
+#printInfo{font-size:13px;color:#48446a;line-height:1.6;margin:16px 0;padding:12px;background:#f3f3fc;border-radius:9px}
+#printInfo.error{color:#992e35;background:#fff0f2}
+#printProgress{width:100%;margin-bottom:15px;accent-color:var(--accent)}
+#printSheets{display:none}
+@media(max-width:1150px){.ready #printBtn span{display:none}.ready #printBtn{padding:0;width:36px}.ready header #printBtn .icon{display:block}}
+@media(max-width:410px){.ready #printBtn{width:30px}.ready #back{padding-inline:2px}.ready #back .icon{display:none}}
+@media print{
+ body.ready{display:block;height:auto;overflow:visible;background:white}
+ body.ready>:not(#printSheets){display:none!important}
+ body.ready #printSheets{display:block;line-height:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #printSheets>*{display:block;margin:0;padding:0;border:0;break-inside:avoid;break-after:page;object-fit:contain}
+ #printSheets>:last-child{break-after:auto}
+}
 </style>
 </head>
 <body>
@@ -295,6 +313,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <button id="saveAs">다른 이름으로 저장<small>Ctrl + Shift + S</small></button>
 </div>
 </div>
+<button id="printBtn" class="plain" data-i="printer" title="인쇄 (Ctrl+P)"><span>인쇄</span></button>
 </div>
 <button id="helpBtn" title="사용법" data-i="help"><span>사용법</span></button>
 </header>
@@ -445,6 +464,37 @@ button.danger:hover:not(:disabled){background:#fff0f1}
  <select id="sideFiles" aria-label="같은 폴더의 마킹 파일"></select>
  <div class="group"><button id="skipMask" class="plain">건너뛰기</button><button id="loadMask" class="primary">불러오기</button></div>
 </dialog>
+<dialog id="printDialog" aria-labelledby="printHeading">
+ <form id="printForm">
+  <h2 id="printHeading">교재 인쇄</h2>
+  <div id="printTitle"></div>
+  <fieldset id="printOptions">
+   <label for="printMode">출력 내용</label>
+   <select id="printMode">
+    <option value="mask">학습용 · 정답 모두 가리기</option>
+    <option value="blank">필기용 · 흰색 빈칸으로 바꾸기</option>
+    <option id="printStudy" value="study">현재 학습 상태 · 확인한 정답만 표시</option>
+    <option value="original">원본 · 가림막 없이 인쇄</option>
+   </select>
+   <label for="printScope">페이지 범위</label>
+   <select id="printScope">
+    <option value="current">현재 페이지</option>
+    <option value="all">전체 페이지</option>
+    <option value="marked">마킹한 페이지만</option>
+    <option value="custom">직접 지정</option>
+   </select>
+   <input id="printRange" aria-label="인쇄할 페이지 번호" placeholder="예) 1-3, 5, 8-10" autocomplete="off" hidden>
+  </fieldset>
+  <div id="printInfo" role="status"></div>
+  <progress id="printProgress" hidden></progress>
+  <div class="group">
+   <button type="button" class="plain" id="printCancel">취소</button>
+   <button type="submit" class="primary" id="printConfirm" data-i="printer">인쇄 미리보기</button>
+  </div>
+ </form>
+</dialog>
+<div id="printSheets" aria-hidden="true"></div>
+<style id="printSizes"></style>
 <dialog id="help">
 <div class="group"><h2>가림노트 사용법</h2><button class="square" data-i="x" title="닫기" onclick="this.closest('dialog').close()"></button></div>
 <ol>
@@ -462,6 +512,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <li>PDF가 있는 폴더를 처음에 한 번 선택하면 이후에는 같은 폴더의 마킹을 찾아 적용합니다. <b>교재.pdf</b>에는 <b>교재.gmask</b>를 우선 사용하며, 다른 이름으로 저장한 마킹도 PDF와 일치하는지 확인합니다. 이미 서재에 등록한 교재는 사용 중인 마킹 세트가 우선입니다.</li>
 <li>폴더 읽기를 지원하지 않거나 권한을 건너뛴 경우에는 PDF와 마킹 파일을 함께 선택하거나 끌어 놓으세요.</li>
 <li>같은 탭에서 새로고침하면 열어 둔 PDF와 작업 위치를 복원합니다. 저장 전에는 F5 또는 Ctrl+R로 현재 페이지만 다시 그립니다. 파일 접근 권한이 없으면 다시 연결하거나 같은 PDF를 선택하세요. <b>내 서재</b>로 돌아가면 복원 정보가 지워집니다. 작업을 마칠 때는 마킹을 저장하세요.</li>
+<li><b>인쇄</b> 또는 Ctrl+P로 출력 내용과 페이지를 선택하세요. 학습용은 정답을 모두 가리고 필기용은 흰색 빈칸으로 만듭니다. 학습 미리보기에서는 확인한 정답만 보이게 인쇄할 수도 있습니다. 브라우저 메뉴에서 바로 인쇄하면 현재 한 쪽의 정답을 모두 가려 출력합니다.</li>
 <li><b>PDF만 열기</b>를 선택하면 서재에 복사하지 않습니다. 이때는 Ctrl + S로 마킹 파일을 직접 저장하세요.</li>
 </ol>
 <p>← / →　페이지 이동　 ·　Delete　선택 삭제<br>Ctrl + C　마킹 복사　 ·　Ctrl + V　붙여넣기<br>Ctrl + Z　실행 취소　 ·　Ctrl + Y　다시 실행<br>Ctrl + S　마킹 저장　 ·　Ctrl + 휠　확대 및 축소<br>Ctrl + Shift + S　다른 이름으로 저장</p>
@@ -470,6 +521,7 @@ button.danger:hover:not(:disabled){background:#fff0f1}
 <script type="module">
 const $=id=>document.getElementById(id), on=(id,fn)=>$(id).addEventListener('click',fn);
 const icons={
+ printer:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
  tap:'M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4M4 15v4a1 1 0 0 0 1 1h4m1-10 10 4-4 2-2 4z',
  sliders:'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M14 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM19 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM10 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
@@ -589,10 +641,10 @@ function pathData(points){
 }
 // Sweep an upright rectangular nib along each segment. Use the same winding
 // for every polygon so reversing direction never cuts holes in the ink.
-function flatPath({points,weight}){
- if(!pageSize)return '';
- const w=Math.round(500000*nibWidth(weight)/pageSize.width);
- const h=Math.round(500000*weight/pageSize.height);
+function flatPath({points,weight},pageSizeForInk=pageSize){
+ if(!pageSizeForInk)return '';
+ const w=Math.round(500000*nibWidth(weight)/pageSizeForInk.width);
+ const h=Math.round(500000*weight/pageSizeForInk.height);
  let d='';
  for(let i=0;i<Math.max(1,points.length-1);i++){
   let a=points[i],b=points[i+1]||a;
@@ -2493,6 +2545,197 @@ on('save',()=>save(false));
 on('saveAs',()=>save(true));
 on('moreSave',()=>saveMenu($('saveMenu').hidden));
 document.addEventListener('click',e=>{if(!e.target.closest('#saveGroup'))saveMenu(false)});
+// Print a snapshot of the selected pages. Only the print canvas gets painted on.
+const printDialog=$('printDialog'),sheets=$('printSheets');
+let printJob=null;
+function printPages(){
+ const scope=$('printScope').value;
+ if(scope==='current')return [page];
+ if(scope==='marked')return [...new Set(marks.map(m=>m.page))].sort((a,b)=>a-b);
+ if(scope==='all')return Array.from({length:doc.numPages},(_,i)=>i+1);
+ const result=new Set();
+ for(const part of $('printRange').value.split(',')){
+  const match=/^\s*(\d+)(?:\s*[-–~]\s*(\d+))?\s*$/.exec(part);
+  if(!match)return [];
+  const first=Number(match[1]),last=Number(match[2]||first);
+  if(first<1||first>last||last>doc.numPages)return [];
+  for(let i=first;i<=last;i++)result.add(i);
+ }
+ return [...result];
+}
+function printInfo(text,error=false){
+ $('printInfo').classList.toggle('error',error);
+ $('printInfo').textContent=text;
+}
+function checkPrint(){
+ $('printRange').hidden=$('printScope').value!=='custom';
+ const pages=printPages();
+ $('printConfirm').disabled=!pages.length;
+ if(!pages.length)printInfo('1부터 '+doc.numPages+'까지의 페이지를 입력하세요. 예) 1-3, 5',true);
+ else printInfo('총 '+pages.length+'쪽 · 인쇄 창에서 프린터를 선택하거나 PDF로 저장할 수 있습니다.');
+}
+function showPrint(){
+ if(!doc||busy||gesture||printJob||document.querySelector('dialog[open]'))return;
+ saveMenu(false);
+ $('printTitle').textContent=current?titleOf(current):identity.name;
+ $('printScope').value='current';
+ $('printRange').value='';
+ $('printMode').value=marks.length?'mask':'original';
+ $('printStudy').disabled=!preview;
+ const opts=$('printScope').options;
+ opts[0].textContent='현재 페이지 ('+page+'쪽)';
+ opts[1].textContent='전체 페이지 ('+doc.numPages+'쪽)';
+ opts[2].disabled=!marks.length;
+ checkPrint();
+ printDialog.showModal();
+}
+on('printBtn',showPrint);
+$('printScope').onchange=()=>{checkPrint();if(!$('printRange').hidden)$('printRange').focus()};
+$('printRange').oninput=checkPrint;
+function printInk(canvas,base,list,mode){
+ if(mode==='original')return;
+ const ctx=canvas.getContext('2d');
+ ctx.save();
+ ctx.setTransform(canvas.width/base.width,0,0,canvas.height/base.height,0,0);
+ ctx.lineCap=ctx.lineJoin='round';
+ const blank=mode==='blank';
+ ctx.fillStyle=ctx.strokeStyle=blank?'white':'#6256dd';
+ for(const m of list){
+  if(mode==='study'&&opened.has(m.id))continue;
+  if(!isLine(m)){
+   const x=m.left*base.width,y=m.top*base.height,w=m.width*base.width,h=m.height*base.height;
+   ctx.fillRect(x,y,w,h);
+   if(blank){
+    ctx.save();ctx.strokeStyle='#80859b';ctx.lineWidth=.65;ctx.strokeRect(x,y,w,h);ctx.restore();
+   }
+  }else if(m.nib==='flat'){
+   ctx.save();
+   ctx.scale(base.width/1e6,base.height/1e6);
+   const path=new Path2D(flatPath(m,base));
+   if(blank){ctx.strokeStyle='#80859b';ctx.lineWidth=1300000/base.width;ctx.stroke(path)}
+   ctx.fill(path);
+   ctx.restore();
+  }else{
+   const path=new Path2D();
+   const [x0,y0]=m.points[0];
+   if(m.points.every(([x,y])=>x===x0&&y===y0)){
+    path.arc(x0*base.width,y0*base.height,m.weight/2,0,2*Math.PI);
+    if(blank){ctx.save();ctx.strokeStyle='#80859b';ctx.lineWidth=1.3;ctx.stroke(path);ctx.restore()}
+    ctx.fill(path);
+    continue;
+   }
+   path.moveTo(x0*base.width,y0*base.height);
+   for(const [x,y] of m.points)path.lineTo(x*base.width,y*base.height);
+   if(blank){ctx.save();ctx.strokeStyle='#80859b';ctx.lineWidth=m.weight+1.3;ctx.stroke(path);ctx.restore()}
+   ctx.lineWidth=m.weight;ctx.stroke(path);
+  }
+ }
+ ctx.restore();
+}
+const printSizes=new Set();
+function addSheet(el,base){
+ const w=base.width.toFixed(3),h=base.height.toFixed(3);
+ const name='sheet'+Math.round(base.width*1000)+'x'+Math.round(base.height*1000);
+ if(!printSizes.has(name)){
+  $('printSizes').sheet.insertRule('@page '+name+' {size:'+w+'pt '+h+'pt;margin:0}');
+  printSizes.add(name);
+ }
+ el.style.page=name;
+ // Round down to whole CSS pixels to prevent automatic shrink-to-fit.
+ el.style.width=Math.floor(base.width*4/3)+'px';
+ el.style.height=Math.floor(base.height*4/3)+'px';
+ sheets.append(el);
+}
+function clearSheets(){
+ for(const img of sheets.querySelectorAll('img'))URL.revokeObjectURL(img.src);
+ sheets.replaceChildren();
+ printSizes.clear();$('printSizes').textContent=' ';
+}
+function stopPrint(){
+ if(!printJob){printDialog.close();return}
+ printJob.cancelled=true;
+ printJob.task?.cancel();
+}
+on('printCancel',stopPrint);
+printDialog.oncancel=e=>{if(printJob){e.preventDefault();stopPrint()}};
+$('printForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(!doc||printJob||busy)return;
+ const pages=printPages(),mode=$('printMode').value;
+ if(!pages.length)return checkPrint();
+ const byPage=new Map();
+ for(const m of marks){
+  if(!byPage.has(m.page))byPage.set(m.page,[]);
+  byPage.get(m.page).push(m);
+ }
+ const job=printJob={cancelled:false},progress=$('printProgress');
+ $('printOptions').disabled=$('printConfirm').disabled=true;
+ progress.max=pages.length;progress.value=0;progress.hidden=false;
+ clearSheets();
+ let failed=false;
+ const canvas=document.createElement('canvas');
+ try{
+  for(const n of pages){
+   if(job.cancelled)break;
+   printInfo('인쇄 준비 중 · '+n+'쪽 ('+(progress.value+1)+' / '+pages.length+')');
+   const p=await doc.getPage(n);
+   try{
+    if(job.cancelled)break;
+    const base=p.getViewport({scale:1});
+    const scale=Math.min(200/72,Math.sqrt(12000000/(base.width*base.height)),8192/Math.max(base.width,base.height));
+    const v=p.getViewport({scale});
+    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);
+    job.task=p.render({canvasContext:canvas.getContext('2d'),viewport:v,intent:'print'});
+    await job.task.promise;
+    job.task=null;
+    if(job.cancelled)break;
+    printInk(canvas,base,byPage.get(n)||[],mode);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(job.cancelled)break;
+    if(!blob)throw new Error('Print image unavailable');
+    const img=new Image();
+    img.src=URL.createObjectURL(blob);
+    addSheet(img,base);
+    await img.decode();
+    progress.value++;
+   }finally{if(p!==shownPage)p.cleanup()}
+  }
+  if(!job.cancelled){
+   printDialog.close();
+   window.print();
+  }
+ }catch(err){
+  if(!job.cancelled){
+   failed=true;
+   if(!printDialog.open)printDialog.showModal();
+   printInfo('인쇄를 준비하지 못했습니다. 페이지 범위를 줄여 다시 시도하세요.',true);
+  }
+ }finally{
+  canvas.width=canvas.height=0;
+  if(job.cancelled||failed)clearSheets();
+  if(job.cancelled)printDialog.close();
+  printJob=null;progress.hidden=true;
+  $('printOptions').disabled=$('printConfirm').disabled=false;
+ }
+};
+// Browser menu printing is synchronous. Use the already rendered current page.
+window.addEventListener('beforeprint',()=>{
+ if(!doc)return;
+ if(sheets.childElementCount&&!printDialog.open)return;
+ if(printJob)stopPrint();
+ clearSheets();
+ if(!pageSize||paper.style.visibility==='hidden')return;
+ const src=paper.firstElementChild,canvas=document.createElement('canvas');
+ canvas.width=src.width;canvas.height=src.height;
+ canvas.getContext('2d').drawImage(src,0,0);
+ printInk(canvas,pageSize,marks.filter(m=>m.page===page),'mask');
+ // Use an image here too so printing cannot replay a separate unmasked layer.
+ const img=new Image();
+ img.src=canvas.toDataURL('image/png');
+ addSheet(img,pageSize);
+});
+window.addEventListener('afterprint',clearSheets);
+
 on('helpBtn',()=>$('help').showModal());
 document.addEventListener('dragover',e=>{
  e.preventDefault();
@@ -2513,6 +2756,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&current&&!
 window.addEventListener('beforeunload',e=>{capturePage();if(doc&&(saving||dirty()||activeWrite)){e.preventDefault();e.returnValue=true}});
 window.addEventListener('keydown',e=>{
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+ if(ctrl&&doc&&(key==='p'||e.code==='KeyP')&&!e.altKey&&!e.shiftKey){
+  e.preventDefault();if(!e.repeat)showPrint();return;
+ }
  if(ctrl&&(key==='s'||key==='o'))e.preventDefault();
  if(busy||document.querySelector('dialog[open]')||e.isComposing)return;
  if(ctrl&&key==='o'){if(!e.repeat)pick('file',!!doc&&!current);return}

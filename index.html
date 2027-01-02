@@ -619,7 +619,7 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
 <li>PDF가 있는 폴더를 처음에 한 번 선택하면 이후에는 같은 폴더의 마킹을 찾아 적용합니다. <b>교재.pdf</b>에는 <b>교재.gmask</b>를 우선 사용하며, 다른 이름으로 저장한 마킹도 PDF와 일치하는지 확인합니다. 이미 서재에 등록한 교재는 사용 중인 마킹 세트가 우선입니다.</li>
 <li>폴더 읽기를 지원하지 않거나 권한을 건너뛴 경우에는 PDF와 마킹 파일을 함께 선택하거나 끌어 놓으세요.</li>
 <li>같은 탭에서 새로고침하면 열어 둔 PDF와 작업 위치를 복원합니다. 저장 전에는 F5 또는 Ctrl+R로 현재 페이지만 다시 그립니다. 파일 접근 권한이 없으면 다시 연결하거나 같은 PDF를 선택하세요. <b>내 서재</b>로 돌아가면 복원 정보가 지워집니다. 작업을 마칠 때는 마킹을 저장하세요.</li>
-<li><b>정답지</b>에서는 위에서 아래로, 같은 줄은 왼쪽부터 번호를 매깁니다. 본문의 번호와 하단 정답 이미지를 눌러 서로의 위치를 확인하세요. 인쇄할 때 본문 크기를 유지하고 하단 여백에 정답을 넣습니다. 여백이 부족하면 다음 장에 정답을 인쇄합니다.</li>
+<li><b>정답지</b>에서는 위에서 아래로, 같은 줄은 왼쪽부터 번호를 매깁니다. 본문의 번호와 하단 정답 이미지를 눌러 서로의 위치를 확인하세요. 인쇄할 때 본문 크기를 유지하고 위아래 여백을 활용해 하단에 정답을 넣습니다. 여백이 부족하면 남은 정답만 다음 장에 인쇄합니다.</li>
 <li><b>인쇄</b> 또는 Ctrl+P로 출력 내용과 페이지를 선택하세요. 학습용은 정답을 모두 가리고 필기용은 흰색 빈칸으로 만듭니다. 학습 미리보기에서는 확인한 정답만 보이게 인쇄할 수도 있습니다. 브라우저 메뉴에서는 현재 쪽만 인쇄하며, 정답지 화면에서는 번호와 정답도 함께 출력합니다.</li>
 <li><b>저장 옆 ▾ → 교재 ZIP 내보내기</b>로 원본 PDF와 모든 세트를 한 파일에 담습니다. 원본이 그대로 포함되므로 공유에 주의하세요. 폰이나 웹에서 <b>교재 ZIP 열기</b>로 엽니다. 편집 후 다시 ZIP으로 내보내세요.</li>
 <li><b>PDF만 열기</b>를 선택하면 서재에 복사하지 않습니다. 이때는 Ctrl + S로 마킹 파일을 직접 저장하세요.</li>
@@ -3331,25 +3331,42 @@ async function driveRead(id,limit){
 function driveCheck(ok){
  if(!ok)driveFail('교재 정보 또는 마킹 파일이 변경되었거나 손상되었습니다. 원본을 확인하세요.');
 }
-async function driveVersion(ref){
+function driveConflict(){
+ driveFail(driveIntent==='browse'?'Drive 교재가 변경되었습니다. 목록을 새로고침하고 다시 선택하세요.':
+  'Drive 교재가 변경되었거나 같은 내용인지 확인할 수 없어 덮어쓰지 않았습니다. 지금 편집한 마킹은 이 탭에 있습니다. 먼저 ‘새 교재로 저장’하거나 이 창을 닫고 ‘교재 ZIP 내보내기’로 보관하세요.');
+}
+// Drive's version includes server-side metadata changes. Compare the exact
+// index bytes we opened/saved, including the set references and progress.
+async function driveVersion(ref,reading=false){
  if(ref.owner!==driveRequire().owner)driveFail('이 교재를 연 계정으로 다시 연결하세요.');
  const f=await driveJSON(driveUrlId(ref.id)+'?fields='+driveFields);
- if(f.trashed||f.appProperties?.gnType!=='book1'||f.version!==ref.version)
-  driveFail('다른 곳에서 변경된 교재입니다. 덮어쓰지 않았습니다. 새 교재로 저장하거나 다시 열어 주세요.');
+ if(f.id!==ref.id||f.trashed||f.appProperties?.gnType!=='book1'||!f.version||
+    (ref.revision&&ref.revision!==f.appProperties.revision)||
+    (ref.parent&&ref.parent!==f.parents?.[0]))driveConflict();
+ if(!ref.digest){
+  // Older reload snapshots have no trustworthy content baseline.
+  if(f.version!==ref.version)driveConflict();
+ }else if(f.sha256Checksum){
+  if(f.sha256Checksum!==ref.digest)driveConflict();
+ }else if(!reading&&await shaHex(await driveRead(ref.id,4*1024*1024))!==ref.digest)driveConflict();
  return f;
 }
 async function driveIndex(ref){
- const meta=await driveVersion(ref);
- const data=JSON.parse(utf8.decode(await driveRead(ref.id,4*1024*1024)));
+ const meta=await driveVersion(ref,true);
+ const bytes=await driveRead(ref.id,4*1024*1024),digest=await shaHex(bytes);
+ if((ref.digest&&ref.digest!==digest)||(meta.sha256Checksum&&meta.sha256Checksum!==digest))driveConflict();
+ const data=JSON.parse(utf8.decode(bytes));
  driveCheck(data?.format==='garimnote-drive'&&data.version===1&&driveValidId(data.pdfId)&&
   driveValidId(meta.parents?.[0])&&data.book?.revisionId===meta.appProperties.revision&&Array.isArray(data.book?.sets)&&
   data.book.sets.length>0&&data.book.sets.length<=1021&&Array.isArray(data.setFiles)&&data.setFiles.length===data.book.sets.length);
+ Object.assign(ref,{digest,revision:data.book.revisionId,parent:meta.parents[0],version:meta.version});
  return {...data,parent:meta.parents[0]};
 }
 async function driveOpen(f){
  if(driveOperation||doc)return;
  await driveTask(async()=>{
-  const ref={id:f.id,version:f.version,owner:driveRequire().owner};
+  const ref={id:f.id,version:f.version,owner:driveRequire().owner,digest:f.sha256Checksum,
+   revision:f.appProperties?.revision,parent:f.parents?.[0]};
   driveMsg('교재와 마킹 파일을 확인하는 중…');
   const {book,progress,pdfId,setFiles}=await driveIndex(ref);
   driveCheck(validId(progress?.deviceId)&&Number.isInteger(book.document?.pages)&&book.document.pages>0);
@@ -3414,10 +3431,12 @@ async function driveSave(copy=false){
       set=manifest.sets[i]={...set,revisionId:previous.revisionId,sha256:previous.sha256};
      }
     }
-    if(remote&&previous.revisionId===set.revisionId&&previous.sha256===set.sha256){
+    if(remote){
      const meta=await driveJSON(driveUrlId(remote.id)+'?fields='+driveFields);
-     driveCheck(!meta.trashed&&meta.sha256Checksum===set.sha256);
-     setFiles.push(remote);continue;
+     driveCheck(!meta.trashed&&meta.sha256Checksum===previous.sha256);
+     if(previous.revisionId===set.revisionId&&previous.sha256===set.sha256){
+      setFiles.push(remote);continue;
+     }
     }
     const file=await driveUpload({name:safePart(group.title)+'_'+set.revisionId.slice(0,8)+'.gmask',parents:[parent]},entries[i+1][1],driveMime);
     setFiles.push({id:file.id,rev:set.revisionId});
@@ -3429,7 +3448,8 @@ async function driveSave(copy=false){
    if(ref)await driveVersion(ref);else meta.parents=[parent];
    driveMsg('교재 목록에 반영하는 중…');
    const result=await driveUpload(meta,index,driveMime,ref?.id);
-   const next={id:result.id,version:result.version,owner:driveSession.owner};
+   const next={id:result.id,version:result.version,owner:driveSession.owner,
+    digest:result.sha256Checksum||await shaHex(index),revision:manifest.revisionId,parent};
    if(portable?.drive){
     portable.drive=next;await acceptExchange({groups,entries,manifest});
    }else driveLink=next;
@@ -3482,7 +3502,7 @@ function checkPrint(){
  const pages=printPages();
  $('printConfirm').disabled=!pages.length;
  if(!pages.length)printInfo('1부터 '+doc.numPages+'까지의 페이지를 입력하세요. 예) 1-3, 5',true);
- else if($('printMode').value==='key')printInfo('교재 '+pages.length+'쪽 · 본문 크기를 유지합니다. 하단 여백에 들어가지 않는 정답은 다음 장에 인쇄합니다.');
+ else if($('printMode').value==='key')printInfo('교재 '+pages.length+'쪽 · 본문 크기를 유지하고 위아래 여백에 맞춰 정답을 하단에 배치합니다. 공간이 부족하면 남은 정답만 다음 장에 인쇄합니다.');
  else printInfo('총 '+pages.length+'쪽 · 인쇄 창에서 프린터를 선택하거나 PDF로 저장할 수 있습니다.');
 }
 function showPrint(){
@@ -3549,46 +3569,93 @@ function drawInk(ctx,base,list,mode){
  }
  ctx.restore();
 }
-// Search the rendered, numbered page, including scans and masks. Leave the
-// original footer intact when there is more room immediately above it.
-function answerSpace(ctx,H,unit){
- const {width:w,height:h}=ctx.canvas;
- const top=Math.floor(h*.68),footer=Math.floor(h*.92);
- const pixels=ctx.getImageData(0,top,w,h-top).data;
- function blank(y){
-  const start=(y-top)*w*4,end=start+w*4;
-  for(let p=start;p<end;p+=4){
-   if(pixels[p+3]&&(pixels[p]<250||pixels[p+1]<250||pixels[p+2]<250))return false;
+// Find empty rectangles on the rendered page, including space beside a footer.
+// Each column remembers the bottom of its last occupied pixel. Only keep
+// undominated rectangles, so the layout pass stays small even for scans.
+function answerSpaces(ctx,W,H,u){
+ const {width:w,height:h}=ctx.canvas,cols=Math.min(96,w);
+ const last=new Int32Array(cols),stack=[],gaps=[];
+ const edges=Array.from({length:cols+1},(_,i)=>Math.floor(w*i/cols));
+ let first=h;
+ function offer(l,r,top,bottom,extra=0){
+  const x=Math.max(9*u,edges[l]*W/w+2*u),right=Math.min(W-9*u,edges[r]*W/w-2*u);
+  const end=bottom*H/h-(bottom===h?9:2)*u;
+  const width=right-x,height=end-top*H/h-2*u;
+  if(width<.2*W||height+extra<12*u)return;
+  // Remove smaller alternatives of the same kind. Prefer lower gaps on ties.
+  if(gaps.some(g=>g.width>=width&&g.height>=height&&g.extra>=extra&&g.end>=end))return;
+  for(let k=gaps.length-1;k>=0;k--){
+   const g=gaps[k];
+   if(width>=g.width&&height>=g.height&&extra>=g.extra)gaps.splice(k,1);
   }
-  return true;
+  gaps.push({x,width,end,height,extra,cut:bottom});
  }
- let y=h-1,best={height:0};
- while(y>=footer){
-  const bottom=y+1;
-  while(y>=top&&blank(y))y--;
-  const end=bottom*H/h-(bottom===h?14:4)*unit;
-  const height=end-((y+1)*H/h+4*unit);
-  if(height>best.height)best={height,end};
-  // Only consider gaps above content in the footer, never between body lines.
-  while(y>=footer&&!blank(y))y--;
+ function inspect(y){
+  // Shift only the body above a full-width gap. Keep the footer fixed.
+  const extra=(first-Math.ceil(9*u*h/H))*H/h,bottom=Math.max(...last);
+  if(extra>0&&bottom>0&&bottom<y)offer(0,cols,bottom,y,extra);
+  stack.length=0;
+  for(let i=0;i<=cols;i++){
+   const t=i===cols?y:last[i];let start=i;
+   while(stack.length&&stack.at(-1).t<t){
+    const b=stack.pop();start=b.start;
+    offer(start,i,b.t,y);
+   }
+   if(!stack.length||stack.at(-1).t!==t)stack.push({start,t});
+  }
+ }
+ for(let offset=0;offset<h;offset+=128){
+  const rows=Math.min(128,h-offset),pixels=ctx.getImageData(0,offset,w,rows).data;
+  for(let j=0;j<rows;j++){
+   const y=offset+j;
+   let checked=false;
+   for(let col=0;col<cols;col++){
+    const end=(j*w+edges[col+1])*4;
+    for(let p=(j*w+edges[col])*4;p<end;p+=4){
+     if(pixels[p+3]&&(pixels[p]<250||pixels[p+1]<250||pixels[p+2]<250)){
+      first=Math.min(first,y);
+      if(!checked&&y>=h*.8&&(y-last[col]>=12*u*h/H||first>9*u*h/H&&y-last[col]>1)){inspect(y);checked=true}
+      last[col]=y+1;break;
+     }
+    }
+   }
+  }
+ }
+ inspect(h);
+ // When necessary translate the complete page up by whole pixels, never scale it.
+ const extra=Math.max(0,first-Math.ceil(9*u*h/H))*H/h;
+ if(extra>0&&Math.max(...last)===h)offer(0,cols,h,h,extra);
+ return gaps;
+}
+function answerFit(items,gaps,u){
+ let best={count:0,rows:[],shift:0};
+ for(const gap of gaps){
+  for(const size of [1,.94,.88,.82,.76,.70,.64,.58,.5,.42]){
+   const rows=[],font=(8+2*size)*u,pad=(1+size)*u;
+   let used=0,count=0,row;
+   for(const a of items){
+    const labelWidth=(a.label.length*.58+.28)*font;
+    const target=Math.max(10*u,clamp(a.h,15*u,40*u)*size);
+    const factor=Math.min(target/a.h,(gap.width-labelWidth)/a.w);
+    const w=a.w*factor,h=a.h*factor;
+    if(!row||row.x+labelWidth+w>gap.width+.00001){
+     row={height:0,entries:[],x:0};rows.push(row);
+    }
+    const height=Math.max(row.height,h+pad*2,font*1.15+pad*2);
+    if(used+height-row.height>gap.height+gap.extra+1e-6)break;
+    used+=height-row.height;row.height=height;
+    row.entries.push({a,w,h,x:gap.x+row.x,labelWidth});
+    row.x+=labelWidth+w+(3+5*size)*u;count++;
+   }
+   const shift=Math.max(0,used-gap.height);
+   if(count>best.count||count===best.count&&count&&
+     (size>best.size||size===best.size&&(shift<best.shift||shift===best.shift&&gap.end>best.end))){
+    best={rows:rows.filter(r=>r.entries.length),count,used,shift,font,size,end:gap.end,x:gap.x,width:gap.width,cut:gap.cut};
+   }
+   if(count===items.length)break;
+  }
  }
  return best;
-}
-function answerRows(items,W,unit,margin,maxHeight){
- const rows=[];
- let row;
- for(const a of items){
-  const labelWidth=(a.label.length*6+6)*unit;
-  const factor=Math.min((W-margin*2-labelWidth)/a.w,clamp(a.h,15*unit,maxHeight)/a.h);
-  const w=a.w*factor,h=a.h*factor;
-  if(!row||row.x+labelWidth+w>W-margin){
-   row={x:margin,height:0,entries:[]};rows.push(row);
-  }
-  row.entries.push({a,w,h,x:row.x,labelWidth});
-  row.x+=labelWidth+w+15*unit;
-  row.height=Math.max(row.height,h+6*unit,21*unit);
- }
- return rows;
 }
 function* outputSheets(src,base,list,mode,n){
  if(mode!=='key'||!list.length){
@@ -3616,52 +3683,46 @@ function* outputSheets(src,base,list,mode,n){
   ctx.fillStyle='white';ctx.fillText(a.label,x,cy);
  }
  ctx.restore();
- const space=answerSpace(ctx,H,unit);
- // In a narrow margin put the heading beside the answers. Only crops may shrink.
- const compact=space.height>=21*unit&&space.height<heading+46*unit;
- const inset=compact?34*unit:0;
- const maxHeight=compact?clamp(space.height-6*unit,15*unit,40*unit):40*unit;
- let rows=answerRows(items,W-inset,unit,margin,maxHeight);
- let first=true,i=0,answered=0;
- while(i<rows.length){
-  const start=i,inline=first&&compact;
-  const limit=first?space.height:H-2*margin;
-  let used=inline?0:heading;
-  while(i<rows.length&&used+rows[i].height<=limit+1e-6)used+=rows[i++].height;
-  if(!first){
-   ctx.fillStyle='white';ctx.fillRect(0,0,W,H);
-  }
-  if(i>start){
-   let y=first?space.end-used:margin;
-   ctx.fillStyle='#c6c5de';ctx.fillRect(margin,y,W-2*margin,unit);
-   ctx.fillStyle='#29274a';ctx.textBaseline='middle';
-   ctx.font='bold '+11*unit+'px "Malgun Gothic", sans-serif';
-   if(inline)ctx.fillText('정답',margin,y+rows[start].height/2);
-   else{
-    ctx.fillText(n+'쪽 정답'+(answered?' (계속)':''),margin,y+heading*.55);
-    y+=heading;
+ function drawRows(fit,y){
+  ctx.textBaseline='middle';ctx.font='bold '+fit.font+'px Arial';ctx.fillStyle='#4e40c2';
+  for(const row of fit.rows){
+   const center=y+row.height/2;
+   for(const {a,w,h,x,labelWidth} of row.entries){
+    ctx.fillText(a.label,x,center,labelWidth-unit);
+    const crop=answerCrop(src,base,a);
+    ctx.drawImage(crop,x+labelWidth,center-h/2,w,h);
+    crop.width=crop.height=0;
    }
-   ctx.font='bold '+10*unit+'px Arial';ctx.fillStyle='#4e40c2';
-   for(const r of rows.slice(start,i)){
-    const center=y+r.height/2;
-    for(const {a,w,h,x,labelWidth} of r.entries){
-     const left=x+(inline?inset:0);
-     ctx.fillText(a.label,left,center);
-     const crop=answerCrop(src,base,a);
-     ctx.drawImage(crop,left+labelWidth,center-h/2,w,h);
-     crop.width=crop.height=0;
-    }
-    answered+=r.entries.length;
-    y+=r.height;
-   }
+   y+=row.height;
   }
+ }
+ const fit=answerFit(items,answerSpaces(ctx,W,H,unit),unit);
+ if(fit.count){
+  if(fit.shift>0){
+   const dy=Math.ceil(fit.shift*out.height/H-1e-7);
+   ctx.save();ctx.resetTransform();
+   ctx.drawImage(out,0,dy,out.width,fit.cut-dy,0,0,out.width,fit.cut-dy);
+   ctx.fillStyle='white';ctx.fillRect(0,fit.cut-dy,out.width,dy);
+   ctx.restore();
+  }
+  let y=fit.end-fit.used;
+  ctx.fillStyle='#c6c5de';ctx.fillRect(fit.x,y,fit.width,unit*.6);
+  drawRows(fit,y);
+ }
+ yield out;
+ // Only the unanswered tail is allowed to spill onto another sheet.
+ let answered=fit.count;
+ while(answered<items.length){
+  ctx.fillStyle='white';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#29274a';ctx.textBaseline='middle';
+  ctx.font='bold '+11*unit+'px "Malgun Gothic", sans-serif';
+  ctx.fillText(n+'쪽 정답'+(answered?' (계속)':''),margin,margin+heading*.55);
+  const gap={x:margin,width:W-2*margin,end:H-margin,height:H-2*margin-heading,extra:0};
+  const tail=answerFit(items.slice(answered),[gap],unit);
+  if(!tail.count)throw Error('정답 영역을 배치할 수 없습니다.');
+  drawRows(tail,margin+heading);
+  answered+=tail.count;
   yield out;
-  if(first&&compact&&i<rows.length){
-   // Use full-size crops on separate answer sheets.
-   rows=answerRows(items.slice(answered),W,unit,margin,40*unit);
-   i=0;
-  }
-  first=false;
  }
  out.width=out.height=0;
 }

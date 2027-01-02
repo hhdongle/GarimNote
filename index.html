@@ -334,6 +334,7 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
 <div id="target"></div>
 <button id="newSet" hidden>빈 마킹 세트 추가</button>
 <button id="exportSet" hidden>마킹 내보내기</button>
+<button id="bookExport">교재 ZIP 내보내기<small>PDF + 모든 세트</small></button>
 <button id="saveAs">다른 이름으로 저장<small>Ctrl + Shift + S</small></button>
 </div>
 </div>
@@ -347,7 +348,9 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
  <h1>내 서재 <span id="bookTotal">0권</span></h1>
  <div class="group">
  <button class="plain" id="trashBtn" data-i="delete" hidden>휴지통 <span id="trashTotal"></span></button>
- <button class="plain" id="start" data-i="file" title="서재에 복사하지 않고 PDF 열기">PDF만 열기</button>
+ <button class="plain" id="bookOpen" data-i="upload">교재 ZIP 열기</button>
+<input id="bookZip" type="file" accept=".zip,application/zip" hidden>
+<button class="plain" id="start" data-i="file" title="서재에 복사하지 않고 PDF 열기">PDF만 열기</button>
  <button class="primary" id="addBook" data-i="plus">교재 추가</button>
  </div>
 </div>
@@ -546,6 +549,7 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
 <li>같은 탭에서 새로고침하면 열어 둔 PDF와 작업 위치를 복원합니다. 저장 전에는 F5 또는 Ctrl+R로 현재 페이지만 다시 그립니다. 파일 접근 권한이 없으면 다시 연결하거나 같은 PDF를 선택하세요. <b>내 서재</b>로 돌아가면 복원 정보가 지워집니다. 작업을 마칠 때는 마킹을 저장하세요.</li>
 <li><b>정답지</b>에서는 위에서 아래로, 같은 줄은 왼쪽부터 번호를 매깁니다. 본문의 번호와 하단 정답 이미지를 눌러 서로의 위치를 확인하세요. 인쇄할 때 본문 크기를 유지하고 하단 여백에 정답을 넣습니다. 여백이 부족하면 다음 장에 정답을 인쇄합니다.</li>
 <li><b>인쇄</b> 또는 Ctrl+P로 출력 내용과 페이지를 선택하세요. 학습용은 정답을 모두 가리고 필기용은 흰색 빈칸으로 만듭니다. 학습 미리보기에서는 확인한 정답만 보이게 인쇄할 수도 있습니다. 브라우저 메뉴에서는 현재 쪽만 인쇄하며, 정답지 화면에서는 번호와 정답도 함께 출력합니다.</li>
+<li><b>저장 옆 ▾ → 교재 ZIP 내보내기</b>로 원본 PDF와 모든 세트를 한 파일에 담습니다. 원본이 그대로 포함되므로 공유에 주의하세요. 폰이나 웹에서 <b>교재 ZIP 열기</b>로 엽니다. 편집 후 다시 ZIP으로 내보내세요.</li>
 <li><b>PDF만 열기</b>를 선택하면 서재에 복사하지 않습니다. 이때는 Ctrl + S로 마킹 파일을 직접 저장하세요.</li>
 </ol>
 <p>← / →　페이지 이동　 ·　Delete　선택 삭제<br>Ctrl + C　마킹 복사　 ·　Ctrl + V　붙여넣기<br>Ctrl + Z　실행 취소　 ·　Ctrl + Y　다시 실행<br>Ctrl + S　마킹 저장　 ·　Ctrl + 휠　확대 및 축소<br>Ctrl + Shift + S　다른 이름으로 저장</p>
@@ -623,7 +627,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 let doc=null,identity,page=1,marks=[],saved=marks,selected=null,preview=false,busy=false;
 let history=[],future=[],gesture=null,opened=new Set(),toastTimer,docTask;
 let scale=1,zoom=null,drawId=0,renderJob=null,shownPage=null,resizeTimer;
-const dirty=()=>saved!==marks;
+const dirty=()=>saved!==marks||!!portable?.groups.some(g=>g.pending);
 let tool='spray',size=16,pageSize;
 const tip=document.createElement('div');
 tip.id='tip';tip.hidden=true;
@@ -1136,12 +1140,12 @@ function tapHover(e){
  if(shiftHeld!==e.shiftKey){shiftHeld=e.shiftKey;tapControls()}
  previewTap();
 }
-function currentSetName(){return current?.meta.active}
+function currentSetName(){return current?.meta.active||portable?.active}
 function commitTap(g){
  const state=prepareTap();
  if(!state)return;
  function add(buf){
-  if(!buf||state!==tapPage||!tapping()||busy||state.p!==shownPage||page!==g.page||g.set!==current?.meta.active)return;
+  if(!buf||state!==tapPage||!tapping()||busy||state.p!==shownPage||page!==g.page||g.set!==currentSetName())return;
   const box=tapCandidate(buf,g.x,g.y,g.phrase);
   if(!box){
    if(selected){selected=null;paint()}
@@ -1150,7 +1154,7 @@ function commitTap(g){
   }
   $('toast').hidden=true;
   selected=crypto.randomUUID();
-  record([...marks,{page,id:selected,...box}]);
+  record([...marks,{page,id:selected,kind:g.phrase?'tap_phrase':'tap_word',...box}]);
  }
  if(state.buf)add(state.buf);else state.ready.then(add);
 }
@@ -1705,6 +1709,11 @@ function saveStatus(){
  const target=markHandle?.name;
  $('target').textContent=!canSave?'브라우저 다운로드로 저장합니다.':target?'현재 저장 파일 · '+target:'처음 저장할 때 위치를 선택하세요.';
  $('save').title=(target?'덮어쓰기 · '+target:'마킹 저장')+' (Ctrl+S)';
+ $('save').lastChild.textContent=portable?'ZIP 저장':'마킹 저장';
+ if(portable){
+  $('target').textContent='원본 PDF와 모든 마킹 세트를 ZIP으로 다운로드합니다.';
+  $('save').title='교재 ZIP 내보내기 (Ctrl+S)';
+ }
  $('save').setAttribute('aria-label',$('save').title);
  $('save').disabled=$('moreSave').disabled=saving;
  document.title=(target?target+' · ':'')+(current?.meta.title?titleOf(current):identity.name)+' · 가림노트';
@@ -1718,6 +1727,7 @@ function downloadCopy(data,name){
 async function save(asNew=false){
  saveMenu(false);
  if(!doc||busy||gesture||saving)return;
+ if(portable)return exportBook();
  if(current){if(asNew)askSet('copy');else await flush(true);return}
  const snapshot=marks;
  const count=marks.length;
@@ -1765,24 +1775,31 @@ async function readMarks(file,info){
  let data;
  if(file.size>50*1024*1024)throw invalid();
  try{data=JSON.parse(await file.text())}catch{throw invalid()}
- if(data?.format!=='garimnote'||![1,2].includes(data.version)||!Array.isArray(data.masks)||typeof data.document?.sha256!=='string')throw invalid();
+ if(data?.format!=='garimnote'||![1,2,3].includes(data.version)||!Array.isArray(data.masks)||typeof data.document?.sha256!=='string')throw invalid();
  if(data.document.sha256!==info.sha256||data.document.pages!==info.pages)
   throw new UserError('이 마킹은 다른 PDF의 것입니다. 저장할 때 사용한 원본 PDF를 열어 주세요.');
+ const ids=new Set(),v3=data.version===3;
+ if(v3&&(![data.bookId,data.revisionId,data.setId].every(validId)||!exactFields(data,'format version bookId setId revisionId document masks')||
+   !exactFields(data.document,'name pages sha256')||!goodTitle(data.document.name)))throw invalid();
  return data.masks.map(m=>{
   if(!m||typeof m!=='object')throw invalid();
   const {page,left,top,width,height}=m;
-  if(isLine(m)&&data.version===2){
+  if(v3&&(!validId(m.id)||!kinds.includes(m.kind)||!['rect','stroke'].includes(m.type)))throw invalid();
+  if(v3&&!exactFields(m,isLine(m)?'id page kind type nib weight points':'id page kind type left top width height'))throw invalid();
+  const id=validId(m.id)?m.id:uuid(),kind=kinds.includes(m.kind)?m.kind:'unknown';
+  if(ids.has(id))throw invalid();ids.add(id);
+  if(isLine(m)&&data.version>=2){
    const {points,weight}=m;
    if(!Number.isInteger(page)||page<1||page>info.pages||!Number.isInteger(weight)||weight<2||weight>64||
      !Array.isArray(points)||!points.length||!points.every(p=>Array.isArray(p)&&p.length===2&&
       p.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))throw invalid();
-   if(m.nib!==undefined&&m.nib!=='flat')throw invalid();
-   return {page,id:crypto.randomUUID(),type:'stroke',nib:m.nib,weight,points};
+   if(v3?!['flat','round'].includes(m.nib):m.nib!==undefined&&m.nib!=='flat')throw invalid();
+   return {page,id,kind,type:'stroke',nib:m.nib==='flat'?'flat':undefined,weight,points};
   }
-  if(m.type!==undefined)throw invalid();
+  if(v3?m.type!=="rect":m.type!==undefined)throw invalid();
   if(!Number.isInteger(page)||page<1||page>info.pages||![left,top,width,height].every(Number.isFinite)||
      left<0||top<0||width<=0||height<=0||left+width>1.0000001||top+height>1.0000001)throw invalid();
-  return {page,id:crypto.randomUUID(),left,top,width,height};
+  return {page,id,kind,left,top,width,height};
  });
 }
 function passwordRequest(task){
@@ -1862,7 +1879,7 @@ async function writeTo(dir,name,data){
  await writeFile(handle,data);
  return handle;
 }
-const pack=(info,list)=>JSON.stringify({format:'garimnote',version:list.some(isLine)?2:1,document:info,masks:list.map(({id,...mask})=>mask)});
+const pack=(info,list)=>JSON.stringify({format:'garimnote',version:list.some(isLine)?2:1,document:info,masks:list.map(m=>isLine(m)?{page:m.page,id:m.id,kind:m.kind||"manual",type:"stroke",nib:m.nib,weight:m.weight,points:m.points}:{page:m.page,id:m.id,kind:m.kind||"manual",left:m.left,top:m.top,width:m.width,height:m.height})});
 function reportError(err){
  if(err instanceof UserError)return err.message;
  if(err.name==='NotAllowedError'||err.name==='SecurityError')return '관리 폴더에 접근할 수 없습니다. 폴더를 다시 선택하고 읽기·쓰기를 허용하세요.';
@@ -2264,11 +2281,16 @@ async function flush(manual=false){
 }
 function setControls(){
  document.body.classList.toggle('managed',!!current);
- $('setPicker').hidden=!current;
+ $('setPicker').hidden=!current&&!portable;
  $('newSet').hidden=$('exportSet').hidden=!current;
  $('openPdf').lastChild.textContent=current?'교재 추가':'PDF 열기';
+ $('saveAs').hidden=!!portable;
  $('saveAs').firstChild.textContent='다른 이름으로 저장';
  $('setPicker').replaceChildren();
+ if(portable){
+  for(const g of portable.groups)$('setPicker').add(new Option(g.title,g.setId));
+  $('setPicker').value=portable.active;
+ }
  if(current){
   for(const s of current.sets)$('setPicker').add(new Option(setTitleOf(s),s));
   $('setPicker').value=current.meta.active;
@@ -2290,7 +2312,7 @@ async function home(){
   observer?.disconnect();thumbQueue.clear();$('thumbs').replaceChildren();
   answerMode=false;answerFocus=null;renderAnswers();
   dropReload();
-  docTask?.destroy().catch(()=>{});docTask=doc=null;current=null;pdfHandle=markHandle=autoSource=null;
+  docTask?.destroy().catch(()=>{});docTask=doc=null;portable=null;current=null;pdfHandle=markHandle=autoSource=null;
   marks=[];saved=marks;history=[];future=[];selected=null;opened.clear();
   paper.firstElementChild.replaceWith(document.createElement('canvas'));overlay.replaceChildren();
   $('changed').hidden=true;setControls();document.body.classList.remove('ready');
@@ -2339,7 +2361,7 @@ $('setForm').onsubmit=e=>{
  $('setDialog').close('submit');changeSet({label,copy:setAction==='copy'});
 };
 $('setName').oninput=()=>$('setName').setCustomValidity('');
-$('setPicker').onchange=()=>changeSet({name:$('setPicker').value});
+$('setPicker').onchange=()=>portable?selectPortable($('setPicker').value):changeSet({name:$('setPicker').value});
 async function activateSet(b,info,list,name,label,pos){
  await verifyRevision(b);
  b.sets=await setsIn(b.dir);
@@ -2546,6 +2568,10 @@ async function openFiles(files,handles=[],options={}){
  if(busy||saving||!files.length)return;
  saveMenu(false);
  cancelGesture();
+ if(files.length===1&&/\.zip$/i.test(files[0].name))return importBook(files[0]);
+ if(portable&&files.length===1&&/\.(gmask|mask|json)$/i.test(files[0].name)){
+  return tell('교재 ZIP의 세트는 위쪽 목록에서 바꾸세요. 개별 마킹은 PDF와 함께 열어 주세요.',true);
+ }
  const pdf=files.find(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
  const mask=files.find(f=>/\.(gmask|mask|json)$/i.test(f.name));
  if(files.length!==Number(!!pdf)+Number(!!mask)||mask===pdf)
@@ -2570,16 +2596,18 @@ async function openFiles(files,handles=[],options={}){
    firstPage=await nextDoc.getPage(1).then(p=>p.getViewport({scale:1})).catch(()=>null);
    nextInfo={name:pdf.name,pages:nextDoc.numPages,sha256:Array.from(new Uint8Array(sum),v=>v.toString(16).padStart(2,'0')).join('')};
   }
-  const resume=options.resume||(!doc&&pdf&&!mask&&pendingReload?.hash===nextInfo.sha256?pendingReload:null);
+  const resume=options.resume||(!options.archive&&!doc&&pdf&&!mask&&pendingReload?.hash===nextInfo.sha256?pendingReload:null);
   if(resume&&resume.hash!==nextInfo.sha256)throw new UserError('PDF가 변경되어 복원하지 않았습니다. 이전 PDF를 선택하세요.');
-  let nextMarks=mask?await readMarks(mask,nextInfo):[];
+  const transfer=options.archive;
+  if(transfer)expectBook(transfer.book.document.sha256===nextInfo.sha256&&transfer.book.document.pages===nextInfo.pages);
+  let nextMarks=transfer?transfer.groups.find(g=>g.setId===transfer.active).list:mask?await readMarks(mask,nextInfo):[];
   if(doc&&dirty()&&!confirm('저장하지 않은 마킹이 있습니다. 변경 사항을 버리고 새 파일을 여시겠습니까?'))return;
   let nextBook=options.book||null,linked=null,notice='';
   const managed=pdf&&root&&!options.loose&&(!resume||options.book);
   const existing=managed&&(nextBook||books.find(b=>b.meta.sha256===nextInfo.sha256));
   const trashed=managed&&!existing&&removed.find(b=>b.meta.sha256===nextInfo.sha256);
   let side={};
-  if(pdf&&!resume&&!mask&&!existing&&!trashed){
+  if(pdf&&!transfer&&!resume&&!mask&&!existing&&!trashed){
    side=await findSidecar(handles[files.indexOf(pdf)],nextInfo);
    if(side.list)nextMarks=side.list;
   }
@@ -2625,7 +2653,7 @@ async function openFiles(files,handles=[],options={}){
     nextMarks=draft;
    }
   }
-  clearTimeout(autoTimer);protectSource=!!(nextBook&&baseline!==nextMarks);current=nextBook;writeFailed=false;
+  clearTimeout(autoTimer);protectSource=!!(nextBook&&baseline!==nextMarks);current=nextBook;writeFailed=false;portable=transfer||null;
   if(pdf){
    dropTap();++drawId;renderJob?.cancel();renderJob=null;shownPage=null;
    docTask?.destroy().catch(()=>{});
@@ -2644,7 +2672,7 @@ async function openFiles(files,handles=[],options={}){
   saveStatus();
   history=[];future=[];marks=nextMarks;saved=baseline;
   selected=null;preview=false;answerMode=false;answerFocus=null;opened.clear();
-  page=current?($('remember').checked?current.meta.page:1):marks.length?marks.reduce((a,m)=>Math.min(a,m.page),doc.numPages):1;
+  page=transfer?transfer.page:current?($('remember').checked?current.meta.page:1):marks.length?marks.reduce((a,m)=>Math.min(a,m.page),doc.numPages):1;
   if(resume)restoreView(resume);
   setControls();
   paint();
@@ -2656,6 +2684,7 @@ async function openFiles(files,handles=[],options={}){
   try{sessionStorage.removeItem(reloadSlot)}catch{}
   if(current)schedule();
   if(resume)tell(notice||(dirty()?'저장 전 마킹을 복원했습니다. Ctrl+S로 저장하세요.':page+'페이지에서 이어서 작업합니다.'));
+  else if(transfer)tell("교재 ZIP · "+transfer.groups.length+"세트 · 수정 후 저장 옆 ▾에서 ZIP으로 내보내세요.");
   else if(side.warning)tell(side.warning,true);
   else if(side.list)tell((notice?notice+' ':'')+side.file.name+' · 마킹 '+marks.length+'개 자동 적용');
   else if(side.hint)tell((notice?notice+' ':'')+side.hint);
@@ -2696,6 +2725,213 @@ on('save',()=>save(false));
 on('saveAs',()=>save(true));
 on('moreSave',()=>saveMenu($('saveMenu').hidden));
 document.addEventListener('click',e=>{if(!e.target.closest('#saveGroup'))saveMenu(false)});
+// Portable books use the exchange folder layout in a standard ZIP. Keep all
+// bytes local. STORE avoids compressing an already compressed PDF a second time.
+let portable=null;
+const uuid=()=>crypto.randomUUID();
+const exactFields=(o,keys)=>!!o&&typeof o==='object'&&Object.keys(o).sort().join(' ')===keys.split(' ').sort().join(' ');
+const goodTitle=v=>typeof v==='string'&&!!v.trim()&&[...v].length<=255;
+const goodTime=t=>Number.isSafeInteger(t)&&t>=0;
+const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
+const textBytes=new TextEncoder(),utf8=new TextDecoder('utf-8',{fatal:true});
+const jsonBytes=v=>textBytes.encode(JSON.stringify(v));
+const shaHex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+const maxJSON=50*1024*1024;
+function expectBook(ok,msg='교재 ZIP이 손상됐거나 지원하지 않는 형식입니다.'){if(!ok)throw new UserError(msg)}
+const crcTable=Uint32Array.from({length:256},(_,n)=>{
+ for(let j=0;j<8;j++)n=n&1?(n>>>1)^0xedb88320:n>>>1;
+ return n;
+});
+function crc32(bytes){
+ let crc=-1;
+ for(let i=0;i<bytes.length;i++)crc=(crc>>>8)^crcTable[(crc^bytes[i])&255];
+ return (crc^-1)>>>0;
+}
+function storeZip(entries){
+ let offset=0,dirSize=0;
+ const parts=[],directory=[];
+ for(const [path,bytes] of entries){
+  const name=textBytes.encode(path),header=new DataView(new ArrayBuffer(30)),dir=new DataView(new ArrayBuffer(46));
+  header.setUint32(0,0x04034b50,true);header.setUint16(4,20,true);header.setUint16(6,2048,true);
+  header.setUint16(12,33,true);header.setUint32(14,crc32(bytes),true);
+  header.setUint32(18,bytes.length,true);header.setUint32(22,bytes.length,true);header.setUint16(26,name.length,true);
+  dir.setUint32(0,0x02014b50,true);dir.setUint16(4,20,true);
+  new Uint8Array(dir.buffer,6,26).set(new Uint8Array(header.buffer,4,26));
+  dir.setUint32(42,offset,true);parts.push(header,name,bytes);directory.push(dir,name);
+  offset+=30+name.length+bytes.length;dirSize+=46+name.length;
+ }
+ const end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);
+ end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
+ return new Blob([...parts,...directory,end],{type:'application/zip'});
+}
+async function openZip(file){
+ const maxPdf=512*1024*1024;
+ expectBook(file.size>=22&&file.size<=maxPdf+2*maxJSON+1024*1024);
+ const data=new DataView(await file.arrayBuffer()),u16=i=>data.getUint16(i,true),u32=i=>data.getUint32(i,true);
+ const end=file.size-22,count=u16(end+10);
+ expectBook(u32(end)===0x06054b50&&count<=1024&&u16(end+8)===count);
+ const files=new Map();
+ let pos=u32(end+16),jsonSize=0;
+ for(let i=0;i<count;i++){
+  expectBook(u32(pos)===0x02014b50);
+  const size=u32(pos+24),len=u32(pos+20),method=u16(pos+10),off=u32(pos+42),crc=u32(pos+16);
+  const name=utf8.decode(new Uint8Array(data.buffer,pos+46,u16(pos+28)));
+  pos+=46+u16(pos+28)+u16(pos+30)+u16(pos+32);
+  if(['sets/','progress/','thumbnail.webp'].includes(name))continue;
+  expectBook(!files.has(name)&&/^(document\.pdf|book\.json|sets\/[a-f0-9-]{36}\.gmask|progress\/[a-f0-9-]{36}\.json)$/.test(name));
+  expectBook(u32(off)===0x04034b50&&[0,8].includes(method)&&!(u16(off+6)&1));
+  const start=off+30+u16(off+26)+u16(off+28);
+  expectBook(start+len<=u32(end+16)&&utf8.decode(new Uint8Array(data.buffer,off+30,u16(off+26)))===name);
+  expectBook(name==='document.pdf'?size<=maxPdf:size<=maxJSON&&(jsonSize+=size)<=2*maxJSON);
+  files.set(name,async()=>{
+   let bytes=new Uint8Array(data.buffer,start,len);
+   if(method===8){
+    const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    bytes=new Uint8Array(size);let written=0;
+    try{for(;;){
+     const {value,done}=await reader.read();if(done)break;
+     expectBook(written+value.length<=size);bytes.set(value,written);written+=value.length;
+    }}finally{await reader.cancel()}
+    expectBook(written===size);
+   }
+   expectBook(bytes.length===size&&crc32(bytes)===crc);
+   return bytes;
+  });
+ }
+ expectBook(pos===end&&files.has('book.json')&&files.has('document.pdf'));
+ return files;
+}
+const kinds=['manual','tap_word','tap_phrase','ko','en','unknown'];
+function markV3(m){
+ const {page,id,kind='manual'}=m;
+ return isLine(m)?{id,page,kind,type:'stroke',nib:m.nib||'round',weight:m.weight,points:m.points}:
+  {id,page,kind,type:'rect',left:m.left,top:m.top,width:m.width,height:m.height};
+}
+function localTransferId(key){
+ try{
+  const k='gn-transfer:'+key,id=localStorage.getItem(k);
+  if(validId(id))return id;
+  const value=uuid();localStorage.setItem(k,value);return value;
+ }catch{return uuid()}
+}
+async function exportBook(){
+ saveMenu(false);
+ if(!doc||busy||saving||gesture)return;
+ lock(true,'교재 ZIP을 만드는 중…');
+ try{
+  if(current){
+   if(activeWrite)await activeWrite;
+   await verifyRevision(current);
+  }
+  const pdf=pdfHandle?await pdfHandle.getFile():sourceFile;
+  expectBook(pdf&&pdf.size<=512*1024*1024,'PDF를 다시 열어 주세요. ZIP 내보내기는 512 MiB까지 지원합니다.');
+  const bytes=new Uint8Array(await pdf.arrayBuffer()),info=identity;
+  expectBook(await shaHex(bytes)===info.sha256,'원본 PDF가 변경되어 내보내기를 중단했습니다.');
+  const entries=[['document.pdf',bytes]],base=portable?.book;
+  const key=info.sha256+'/'+(current?.dir.name||'loose');
+  const bookId=base?.bookId||localTransferId(key);
+  const groups=[];
+  if(current){
+   const diskSets=await setsIn(current.dir);
+   expectBook(JSON.stringify(diskSets)===JSON.stringify(current.sets),'세트 목록이 변경됐습니다. 서재를 다시 열어 주세요.');
+   const latest=await markHandle.getFile();
+   expectBook(latest.lastModified===current.maskTime&&latest.size===current.maskSize,'저장된 세트가 변경됐습니다. 현재 마킹을 별도로 저장해 주세요.');
+   for(const file of current.sets){
+    const list=file===current.meta.active?marks:await readMarks(await (await current.dir.getFileHandle(file)).getFile(),info);
+    groups.push({title:setTitleOf(file),setId:localTransferId(key+'/'+file),list,active:file===current.meta.active});
+   }
+  }else if(portable){
+   for(const g of portable.groups)groups.push({...g,list:g.setId===portable.active?marks:g.list,active:g.setId===portable.active});
+  }else groups.push({title:markHandle?setTitleOf(markHandle.name):'기본',list:marks,setId:localTransferId(key+'/'+(markHandle?.name||'기본')),active:true});
+  const sets=[];let total=0;
+  for(const group of groups){
+   const {list,setId,title}=group,revisionId=uuid();
+   const unchanged=group.raw&&JSON.stringify(list.map(markV3))===group.original;
+   const data=unchanged?group.raw:jsonBytes({format:'garimnote',version:3,bookId,setId,revisionId,document:info,masks:list.map(markV3)});
+   expectBook(data.length<=maxJSON&&(total+=data.length)<=2*maxJSON,'마킹이 너무 많습니다. 세트를 분리해 주세요.');
+   const ref=unchanged?base.sets.find(r=>r.setId===setId):{setId,title,revisionId,sha256:await shaHex(data),count:list.length};
+   sets.push(ref);entries.push(['sets/'+ref.revisionId+'.gmask',data]);
+  }
+  const now=Date.now(),active=groups.find(g=>g.active).setId;
+  const manifest={format:'garimnote-book',version:2,bookId,revisionId:uuid(),parents:base?[base.revisionId]:[],
+   createdAt:base?.createdAt||current?.meta.added||now,updatedAt:now,document:info,
+   title:base?.title||(current?titleOf(current):info.name.replace(/\.pdf$/i,'')||'교재'),defaultSetId:base?.defaultSetId||active,sets};
+  const deviceId=localTransferId('device');
+  const progress={format:'garimnote-progress',version:1,bookId,deviceId,seq:now,updatedAt:now,setId:active,page,pdfSha256:info.sha256};
+  entries.push(['progress/'+deviceId+'.json',jsonBytes(progress)],['book.json',jsonBytes(manifest)]);
+  expectBook(entries.length<=1024&&goodTitle(manifest.title)&&goodTitle(info.name)&&sets.every(s=>goodTitle(s.title)),'교재 이름과 마킹 세트 수를 확인하세요.');
+  downloadCopy(storeZip(entries),safePart(manifest.title)+'.garimnote.zip');
+  if(portable){
+   for(const [i,g] of portable.groups.entries()){
+    g.list=groups[i].list;g.raw=entries[i+1][1];g.original=JSON.stringify(g.list.map(markV3));g.pending=false;
+   }
+   portable.book=manifest;portable.page=page;saved=marks;controls();await rememberSource();
+  }
+  tell('PDF와 마킹 세트 '+sets.length+'개를 담았습니다. 앱에서 교재 ZIP 열기를 선택하세요.');
+ }catch(e){tell(e instanceof UserError?e.message:'교재 ZIP을 저장하지 못했습니다. 원본 파일과 권한을 확인하세요.',true)}
+ finally{lock(false)}
+}
+async function importBook(file){
+ if(busy||saving||gesture)return;
+ lock(true,'교재와 마킹 파일 확인 중…');
+ let pdf,archive;
+ try{
+  const files=await openZip(file);
+  const obj=async name=>JSON.parse(utf8.decode(await files.get(name)()));
+  const book=await obj('book.json'),info=book.document;
+  expectBook(book.format==='garimnote-book'&&book.version===2&&validId(book.bookId)&&validId(book.revisionId)&&!book.deletedAt&&
+   Array.isArray(book.sets)&&book.sets.length&&typeof book.title==='string'&&book.title.trim()&&portableName(info.name)&&/\.pdf$/i.test(info.name));
+  expectBook(exactFields(book,'format version bookId revisionId parents createdAt updatedAt document title defaultSetId sets')&&
+   goodTime(book.createdAt)&&goodTime(book.updatedAt)&&goodTitle(book.title)&&Array.isArray(book.parents)&&book.parents.every(validId)&&
+   new Set([book.revisionId,...book.parents]).size===book.parents.length+1&&exactFields(info,'name pages sha256')&&goodTitle(info.name));
+  expectBook([...files.keys()].filter(k=>k.endsWith('.gmask')).length===book.sets.length&&new Set(book.sets.map(s=>s.revisionId)).size===book.sets.length);
+  const bytes=await files.get('document.pdf')();
+  expectBook(await shaHex(bytes)===info.sha256,'원본 PDF가 교재 정보와 일치하지 않습니다.');
+  pdf=new File([bytes],info.name,{type:'application/pdf'});
+  const groups=[];
+  for(const r of book.sets){
+   expectBook(validId(r.setId)&&validId(r.revisionId)&&!groups.some(g=>g.setId===r.setId)&&typeof r.title==='string'&&r.title.trim());
+   expectBook(exactFields(r,'setId title revisionId sha256 count')&&goodTitle(r.title));
+   const raw=await files.get('sets/'+r.revisionId+'.gmask')();
+   expectBook(await shaHex(raw)===r.sha256,'마킹 파일이 변경되었거나 손상됐습니다.');
+   const set=JSON.parse(utf8.decode(raw));
+   expectBook(set.version===3&&set.bookId===book.bookId&&set.setId===r.setId&&set.revisionId===r.revisionId&&set.document.name===info.name);
+   const list=await readMarks(new Blob([raw]),info);
+   expectBook(list.length===r.count);
+   groups.push({title:r.title,setId:r.setId,list,raw:raw.slice(),original:JSON.stringify(list.map(markV3))});
+  }
+  expectBook(groups.some(g=>g.setId===book.defaultSetId));
+  let last;
+  for(const path of files.keys())if(path.startsWith('progress/')){
+   const p=await obj(path);
+   expectBook(p.format==='garimnote-progress'&&p.version===1&&validId(p.deviceId)&&path==='progress/'+p.deviceId+'.json'&&p.bookId===book.bookId&&
+     p.pdfSha256===info.sha256&&Number.isInteger(p.page)&&p.page>=1&&p.page<=info.pages);
+   expectBook(exactFields(p,'format version bookId deviceId seq updatedAt setId page pdfSha256')&&validId(p.setId)&&goodTime(p.updatedAt)&&goodTime(p.seq)&&p.seq>0);
+   if(!last||last.updatedAt<p.updatedAt)last=p;
+  }
+  const active=groups.find(g=>g.setId===last?.setId)?.setId||book.defaultSetId;
+  archive={book,groups,active,page:last?.page||1};
+ }catch(e){return tell(e instanceof UserError?e.message:'교재 ZIP을 읽지 못했습니다. 원본과 세트 파일을 확인하세요.',true)}
+ finally{lock(false)}
+ await openFiles([pdf],[],{loose:true,archive});
+}
+function selectPortable(id){
+ if(busy||!portable||id===portable.active)return;
+ const chosen=portable.groups.find(g=>g.setId===id);
+ if(!chosen)return;
+ const previous=portable.groups.find(g=>g.setId===portable.active);
+ previous.pending=!!previous.pending||saved!==marks;
+ previous.list=marks;
+ cancelGesture();
+ portable.active=id;marks=saved=chosen.list;history=[];future=[];selected=null;opened.clear();
+ markHandle=autoSource=null;saveStatus();paint();rememberSource();
+}
+on('bookExport',exportBook);
+on('bookOpen',()=>$('bookZip').click());
+$('bookZip').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importBook(f)};
+
+
 // Print a snapshot of the selected pages. Only the print canvas gets painted on.
 const printDialog=$('printDialog'),sheets=$('printSheets');
 let printJob=null;
@@ -3072,7 +3308,7 @@ function dropReload(){
 }
 async function rememberSource(){
  const key=reloadPrefix+Date.now()+':'+crypto.randomUUID();
- const source={pdf:pdfHandle||sourceFile,mask:markHandle};
+ const source={pdf:pdfHandle||sourceFile,mask:markHandle,archive:portable};
  const previous=reloadRef;
  reloadRef=null;
  try{
@@ -3146,7 +3382,7 @@ async function resumePage(){
   let book=state.book&&books.find(b=>b.dir.name===state.book&&b.meta.sha256===state.hash&&b.meta.active===state.set);
   if(book&&!await pdf.isSameEntry(await book.dir.getFileHandle(book.meta.pdf)))book=null;
   lock(false);
-  await openFiles([file],[pdf.getFile?pdf:null],{resume:state,book:book||null,loose:!book,maskRef:source.mask});
+  await openFiles([file],[pdf.getFile?pdf:null],{resume:state,book:book||null,loose:!book,maskRef:source.mask,archive:source.archive});
  }catch{
   warnShelf('이전 작업을 자동으로 열지 못했습니다. 같은 PDF를 다시 선택하면 페이지와 마킹을 복원합니다.');
  }finally{

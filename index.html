@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; font-src data: blob:; img-src data: blob:; worker-src blob:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; font-src data: blob:; img-src data: blob:; worker-src blob:; connect-src blob: data: https://accounts.google.com/gsi/ https://www.googleapis.com; frame-src https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'">
 <title>내 서재 · 가림노트</title>
 <style>
 :root{--ink:#20243c;--sub:#687088;--line:#e1e4ed;--accent:#5346df;--light:#f0efff;--paper:#f6f7fb;--rail:174px}
@@ -297,6 +297,38 @@ button.danger:hover:not(:disabled){background:#fff0f1}
  #printSheets>*{display:block;margin:0;padding:0;border:0;break-inside:avoid;break-after:page;object-fit:contain}
  #printSheets>:last-child{break-after:auto}
 }
+
+#driveBar{display:flex;align-items:center;gap:13px;padding:14px 18px;background:white;border:1px solid var(--line);border-radius:14px;margin:0 0 18px}
+#driveBar>div{flex:1;min-width:0}
+#driveBar strong{display:block;font-size:15px}
+#driveBar small,#driveBox small{display:block;font-size:12.5px;line-height:1.6;color:var(--sub);overflow-wrap:anywhere}
+#driveBar>.icon{width:26px;height:26px;color:var(--accent)}
+#driveShow{background:var(--light);color:#4436c4;padding:0 14px}
+#driveBox{width:min(536px,94vw);overflow-y:auto}
+#driveHeading{display:flex;gap:9px;align-items:center}
+#driveHeading svg{width:24px;height:24px;color:var(--accent)}
+#driveBox button{min-height:37px}
+#driveBox p{margin:12px 0;line-height:1.65}
+#driveBox input{border:1px solid var(--line);padding:10px;border-radius:8px;width:100%;margin:7px 0}
+#driveConnect{width:100%;margin-top:12px}
+#driveUser{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+#driveUser button{font-size:12px;padding:0 8px}
+#driveEmail{font-size:13px;overflow-wrap:anywhere;flex:1}
+#driveTitle{font-weight:bold;overflow-wrap:anywhere;margin:14px 0 5px}
+#driveWrite .group{justify-content:flex-end;flex-wrap:wrap;margin:14px 0}
+#driveList{max-height:36vh;overflow:auto;margin:6px 0}
+#driveList button{height:auto;text-align:left;white-space:normal;display:block;width:100%;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
+#driveList strong{font-weight:600}
+#driveFoot{margin-top:14px;border-top:1px solid var(--line);padding-top:11px}
+#driveMessage:not(:empty),#driveLocal{padding:11px;background:var(--light);color:#4136ab;margin-top:12px;border-radius:9px;font-size:13px;overflow-wrap:anywhere}
+#driveMessage.error{background:#fff0ed;color:#932e1a}
+#saveMenu{max-height:70dvh;overflow:auto}
+@media(max-width:570px){#driveBar{padding:12px;gap:8px}#driveBar>.icon{display:none}#driveBar small{font-size:12px}#driveBar button{font-size:12px;padding:0 9px}#driveBox{padding:16px}#driveEmail{flex-basis:100%}}
+
+#drivePrivacy{font-size:13px;color:var(--sub);margin-top:12px}
+#drivePrivacy summary{cursor:pointer;color:var(--accent);font-weight:600}
+#drivePrivacy a{color:var(--accent)}
+
 #reader{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 #answerDock{flex:none;display:flex;flex-direction:column;max-height:31%;border-top:1px solid var(--line);background:#fff;padding:10px 16px 12px;gap:8px}
 body:has(#answerDock:not([hidden])) #toast{bottom:36%}
@@ -334,6 +366,7 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
 <div id="target"></div>
 <button id="newSet" hidden>빈 마킹 세트 추가</button>
 <button id="exportSet" hidden>마킹 내보내기</button>
+<button id="driveSaveMenu">Google Drive에 저장<small>PDF + 모든 세트</small></button>
 <button id="bookExport">교재 ZIP 내보내기<small>PDF + 모든 세트</small></button>
 <button id="saveAs">다른 이름으로 저장<small>Ctrl + Shift + S</small></button>
 </div>
@@ -354,6 +387,7 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
  <button class="primary" id="addBook" data-i="plus">교재 추가</button>
  </div>
 </div>
+<div id="driveBar" data-i="cloud"><div><strong>Google Drive</strong><small>개인 Drive에 저장한 가림노트 교재를 불러옵니다.</small></div><button id="driveShow">Drive 연결</button></div>
 <div id="shelfStatus" role="status" hidden></div>
 <div id="zero">
  <div>
@@ -387,7 +421,7 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
  <div id="books"></div>
  <p id="noResults" hidden>검색어와 일치하는 교재가 없습니다.</p>
 </div>
-<div class="libnote" id="libnote" data-i="shield">교재와 마킹은 이 기기에서만 처리됩니다.</div>
+<div class="libnote" id="libnote" data-i="shield">로컬 작업은 기기에 보관됩니다. Drive 저장은 직접 선택한 경우에만 진행합니다.</div>
 </section>
 </main>
 <dialog id="trashDialog" aria-labelledby="trashHeading">
@@ -530,9 +564,47 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
 </dialog>
 <div id="printSheets" aria-hidden="true"></div>
 <style id="printSizes"></style>
+<dialog id="driveBox" aria-labelledby="driveHeading">
+ <div class="group"><h2 id="driveHeading" data-i="cloud">Google Drive</h2><button id="driveClose" class="square" data-i="x" title="닫기"></button></div>
+ <div id="driveUser" hidden>
+   <span id="driveEmail"></span><button class="plain" id="driveReload" data-i="refresh">새로고침</button>
+   <button class="plain" id="driveExit">연결 종료</button>
+ </div>
+ <div id="driveIntro">
+   <p>데스크톱 프로그램 없이 내 Google Drive에 교재와 마킹을 저장합니다. 가림노트에서 만든 파일만 목록에 표시합니다.</p>
+   <small>현재 Drive 연결은 등록된 테스트 계정에서만 가능합니다. 로컬 저장은 로그인 없이 사용할 수 있습니다.</small><div id="driveLocal" hidden>Drive 연결은 HTTPS 웹 버전이나 개발용 localhost에서 지원합니다. 파일로 연 이 화면에서는 기존 로컬 저장을 계속 사용할 수 있습니다. <a href="https://hhdongle.github.io/GarimNote/" target="_blank" rel="noopener noreferrer">웹 편집기 열기</a></div>
+   <div id="driveConfig" hidden>
+    <label for="driveClient">테스트용 웹 OAuth 클라이언트 ID</label>
+    <input id="driveClient" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com">
+    <small id="driveOrigin"></small>
+   </div>
+   <button class="primary" id="driveConnect" disabled>Google 계정으로 연결</button>
+ </div>
+ <div id="driveWrite" hidden>
+   <div id="driveTitle"></div>
+   <p>원본 PDF 전체와 모든 마킹 세트, 마지막 페이지를 내 드라이브의 ‘가림노트’ 폴더에 저장합니다. 가린 내용도 원본에 포함됩니다.</p>
+   <div class="group"><button class="plain" id="driveCopy">새 교재로 저장</button><button class="primary" id="drivePut" data-i="save">Drive에 저장</button></div>
+   <small id="driveDest"></small>
+ </div>
+ <div id="driveBrowse" hidden>
+   <input type="search" id="driveFilter" autocomplete="off" placeholder="Drive 교재 검색" aria-label="Drive 교재 검색">
+   <div id="driveList"></div>
+ </div>
+ <div id="driveMessage" role="status" aria-live="polite"></div>
+ <small id="driveFoot">동시에 편집하지 마세요. 다른 기기에서 열기 전에 저장을 마쳐 주세요. 연결을 종료해도 Drive 파일은 남습니다.</small>
+ <details id="drivePrivacy">
+  <summary>저장 위치와 개인정보 안내</summary>
+  <p>Drive 연결을 선택할 때 Google 로그인 모듈을 불러옵니다. 가림노트에서 만든 파일을 관리할 수 있도록 <b>drive.file</b> 권한을 요청합니다. 연결 계정 표시와 파일 구분에 Google 계정 정보와 식별자를 사용합니다.</p>
+  <p>저장을 선택하면 가리지 않은 PDF 원본, 마킹과 마지막 페이지가 본인의 Google Drive로 전송됩니다. 운영자 서버에는 저장하지 않습니다. 이전 마킹과 전송이 중단된 파일이 남을 수 있습니다. 교재를 삭제하려면 Drive에서 해당 교재 폴더를 확인하세요.</p>
+  <p>인증 토큰은 탭 메모리에만 보관합니다. 새로고침 복구를 위해 브라우저에 교재와 파일·계정 식별자가 남을 수 있습니다. 공용 PC에서는 사용 후 서재로 돌아가 연결을 종료하고 사이트 데이터를 지우세요. <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google 계정에서 권한 관리</a></p>
+  <small>가림노트 웹 · Baek Seung Hwan · hdongle@gmail.com</small>
+ </details>
+</dialog>
+
 <dialog id="help">
 <div class="group"><h2>가림노트 사용법</h2><button class="square" data-i="x" title="닫기" onclick="this.closest('dialog').close()"></button></div>
 <ol>
+<li><b>Google Drive</b>는 선택 기능입니다. PDF나 ZIP을 연 뒤 <b>저장 옆 ▾ → Google Drive에 저장</b>을 선택하세요. 내 서재의 Drive에서 다시 열면 Ctrl+S로 변경 사항을 저장할 수 있습니다. 동시에 여러 기기에서 수정하지 마세요.</li>
 <li><b>관리 폴더 지정</b>에서 전용 폴더를 선택하고 쓰기를 허용하세요. <b>교재 추가</b>로 PDF를 선택하면 서재에 복사합니다. PDF와 .gmask를 함께 끌어 놓아도 됩니다.</li>
 <li>교재 표지 오른쪽 위 <b>⋯</b>에서 이름을 바꾸거나 휴지통으로 옮길 수 있습니다. 휴지통에서는 복원과 영구 삭제가 가능합니다.</li>
 <li>서재에서는 마킹을 2초 후 자동 저장합니다. <b>내 서재</b>로 돌아갈 때도 저장합니다. 폴더 연결이 끊어지면 같은 폴더를 선택하세요.</li>
@@ -558,6 +630,7 @@ body:has(#answerDock:not([hidden])) #toast{bottom:36%}
 <script type="module">
 const $=id=>document.getElementById(id), on=(id,fn)=>$(id).addEventListener('click',fn);
 const icons={
+ cloud:'M6 18a4.6 4.6 0 0 1-1-9 6.9 6.9 0 0 1 13.3 1A4 4 0 1 1 19 18Z',
  keyList:'M9 6h12M9 12h12M9 18h12M3 5h1v3M3 11h2l-2 3h2M3 17h2v3H3',
  printer:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
  tap:'M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4M4 15v4a1 1 0 0 0 1 1h4m1-10 10 4-4 2-2 4z',
@@ -1714,6 +1787,11 @@ function saveStatus(){
   $('target').textContent='원본 PDF와 모든 마킹 세트를 ZIP으로 다운로드합니다.';
   $('save').title='교재 ZIP 내보내기 (Ctrl+S)';
  }
+ if(portable?.drive){
+  $('save').lastChild.textContent='Drive 저장';
+  $('target').textContent='Google Drive에 저장합니다. 로컬에는 ZIP으로 내보내세요.';
+  $('save').title='Google Drive에 저장 (Ctrl+S)';
+ }
  $('save').setAttribute('aria-label',$('save').title);
  $('save').disabled=$('moreSave').disabled=saving;
  document.title=(target?target+' · ':'')+(current?.meta.title?titleOf(current):identity.name)+' · 가림노트';
@@ -1727,6 +1805,7 @@ function downloadCopy(data,name){
 async function save(asNew=false){
  saveMenu(false);
  if(!doc||busy||gesture||saving)return;
+ if(portable?.drive)return asNew?driveDialog('copy'):driveSave();
  if(portable)return exportBook();
  if(current){if(asNew)askSet('copy');else await flush(true);return}
  const snapshot=marks;
@@ -1978,7 +2057,7 @@ function renderShelf(){
  if(!supportsFolder)$('emptyText').textContent='이 브라우저에서는 PDF만 열기로 편집할 수 있습니다.';
  else if(root)$('emptyText').textContent='PDF를 끌어 놓거나 아래 버튼을 누르세요. 기존 .gmask 파일도 PDF와 함께 놓을 수 있습니다.';
  else if(remembered)$('emptyText').textContent='최근 관리 폴더 ‘'+remembered.name+'’의 읽기·쓰기를 허용하면 교재와 마킹을 불러옵니다.';
- $('libnote').lastChild.textContent=root?'관리 폴더 · '+root.name+'　/　원본은 유지하고 PDF 복사본을 보관합니다.':'교재와 마킹은 이 기기에서만 처리됩니다.';
+ $('libnote').lastChild.textContent=root?'관리 폴더 · '+root.name+'　/　원본은 유지하고 PDF 복사본을 보관합니다.':'로컬 작업은 기기에 보관됩니다. Drive 저장은 직접 선택한 경우에만 진행합니다.';
  if(!has){$('continue').onclick=null;$('resumeName').textContent=$('resumeInfo').textContent='';cards();return}
  const latest=books.reduce((a,b)=>a.meta.updated>=b.meta.updated?a:b);
  $('resumeName').textContent=titleOf(latest);
@@ -2312,7 +2391,7 @@ async function home(){
   observer?.disconnect();thumbQueue.clear();$('thumbs').replaceChildren();
   answerMode=false;answerFocus=null;renderAnswers();
   dropReload();
-  docTask?.destroy().catch(()=>{});docTask=doc=null;portable=null;current=null;pdfHandle=markHandle=autoSource=null;
+  docTask?.destroy().catch(()=>{});docTask=doc=null;portable=driveLink=null;current=null;pdfHandle=markHandle=autoSource=null;
   marks=[];saved=marks;history=[];future=[];selected=null;opened.clear();
   paper.firstElementChild.replaceWith(document.createElement('canvas'));overlay.replaceChildren();
   $('changed').hidden=true;setControls();document.body.classList.remove('ready');
@@ -2655,7 +2734,7 @@ async function openFiles(files,handles=[],options={}){
   }
   clearTimeout(autoTimer);protectSource=!!(nextBook&&baseline!==nextMarks);current=nextBook;writeFailed=false;portable=transfer||null;
   if(pdf){
-   dropTap();++drawId;renderJob?.cancel();renderJob=null;shownPage=null;
+   driveLink=null;dropTap();++drawId;renderJob?.cancel();renderJob=null;shownPage=null;
    docTask?.destroy().catch(()=>{});
    docTask=pending;pending=null;doc=nextDoc;identity=nextInfo;
    $('name').textContent=current?.meta.title?titleOf(current):identity.name;
@@ -2684,6 +2763,7 @@ async function openFiles(files,handles=[],options={}){
   try{sessionStorage.removeItem(reloadSlot)}catch{}
   if(current)schedule();
   if(resume)tell(notice||(dirty()?'저장 전 마킹을 복원했습니다. Ctrl+S로 저장하세요.':page+'페이지에서 이어서 작업합니다.'));
+  else if(transfer?.drive)tell('Drive 교재를 열었습니다. Ctrl+S로 Drive에 저장하세요.');
   else if(transfer)tell("교재 ZIP · "+transfer.groups.length+"세트 · 수정 후 저장 옆 ▾에서 ZIP으로 내보내세요.");
   else if(side.warning)tell(side.warning,true);
   else if(side.list)tell((notice?notice+' ':'')+side.file.name+' · 마킹 '+marks.length+'개 자동 적용');
@@ -2815,11 +2895,7 @@ function localTransferId(key){
   const value=uuid();localStorage.setItem(k,value);return value;
  }catch{return uuid()}
 }
-async function exportBook(){
- saveMenu(false);
- if(!doc||busy||saving||gesture)return;
- lock(true,'교재 ZIP을 만드는 중…');
- try{
+async function collectExchange(){
   if(current){
    if(activeWrite)await activeWrite;
    await verifyRevision(current);
@@ -2861,23 +2937,31 @@ async function exportBook(){
   const progress={format:'garimnote-progress',version:1,bookId,deviceId,seq:now,updatedAt:now,setId:active,page,pdfSha256:info.sha256};
   entries.push(['progress/'+deviceId+'.json',jsonBytes(progress)],['book.json',jsonBytes(manifest)]);
   expectBook(entries.length<=1024&&goodTitle(manifest.title)&&goodTitle(info.name)&&sets.every(s=>goodTitle(s.title)),'교재 이름과 마킹 세트 수를 확인하세요.');
-  downloadCopy(storeZip(entries),safePart(manifest.title)+'.garimnote.zip');
+  return {entries,manifest,progress,groups};
+}
+async function acceptExchange({entries,manifest,groups}){
   if(portable){
    for(const [i,g] of portable.groups.entries()){
     g.list=groups[i].list;g.raw=entries[i+1][1];g.original=JSON.stringify(g.list.map(markV3));g.pending=false;
    }
    portable.book=manifest;portable.page=page;saved=marks;controls();await rememberSource();
   }
+}
+async function exportBook(){
+ saveMenu(false);
+ if(!doc||busy||saving||gesture)return;
+ lock(true,'교재 ZIP을 만드는 중…');
+ try{
+  const bundle=await collectExchange();
+  const {entries,manifest,groups}=bundle;
+  downloadCopy(storeZip(entries),safePart(manifest.title)+'.garimnote.zip');
+  if(!portable?.drive)await acceptExchange(bundle);
+  const sets=manifest.sets;
   tell('PDF와 마킹 세트 '+sets.length+'개를 담았습니다. 앱에서 교재 ZIP 열기를 선택하세요.');
  }catch(e){tell(e instanceof UserError?e.message:'교재 ZIP을 저장하지 못했습니다. 원본 파일과 권한을 확인하세요.',true)}
  finally{lock(false)}
 }
-async function importBook(file){
- if(busy||saving||gesture)return;
- lock(true,'교재와 마킹 파일 확인 중…');
- let pdf,archive;
- try{
-  const files=await openZip(file);
+async function readExchange(files){
   const obj=async name=>JSON.parse(utf8.decode(await files.get(name)()));
   const book=await obj('book.json'),info=book.document;
   expectBook(book.format==='garimnote-book'&&book.version===2&&validId(book.bookId)&&validId(book.revisionId)&&!book.deletedAt&&
@@ -2888,7 +2972,7 @@ async function importBook(file){
   expectBook([...files.keys()].filter(k=>k.endsWith('.gmask')).length===book.sets.length&&new Set(book.sets.map(s=>s.revisionId)).size===book.sets.length);
   const bytes=await files.get('document.pdf')();
   expectBook(await shaHex(bytes)===info.sha256,'원본 PDF가 교재 정보와 일치하지 않습니다.');
-  pdf=new File([bytes],info.name,{type:'application/pdf'});
+  const pdf=new File([bytes],info.name,{type:'application/pdf'});
   const groups=[];
   for(const r of book.sets){
    expectBook(validId(r.setId)&&validId(r.revisionId)&&!groups.some(g=>g.setId===r.setId)&&typeof r.title==='string'&&r.title.trim());
@@ -2911,7 +2995,15 @@ async function importBook(file){
    if(!last||last.updatedAt<p.updatedAt)last=p;
   }
   const active=groups.find(g=>g.setId===last?.setId)?.setId||book.defaultSetId;
-  archive={book,groups,active,page:last?.page||1};
+  return {pdf,archive:{book,groups,active,page:last?.page||1}};
+}
+async function importBook(file){
+ if(busy||saving||gesture)return;
+ lock(true,'교재와 마킹 파일 확인 중…');
+ let pdf,archive;
+ try{
+  const files=await openZip(file);
+  ({pdf,archive}=await readExchange(files));
  }catch(e){return tell(e instanceof UserError?e.message:'교재 ZIP을 읽지 못했습니다. 원본과 세트 파일을 확인하세요.',true)}
  finally{lock(false)}
  await openFiles([pdf],[],{loose:true,archive});
@@ -2927,6 +3019,323 @@ function selectPortable(id){
  portable.active=id;marks=saved=chosen.list;history=[];future=[];selected=null;opened.clear();
  markHandle=autoSource=null;saveStatus();paint();rememberSource();
 }
+// Google Drive is opt-in. Local folders, loose files and ZIPs keep their own save targets.
+// The public OAuth client ID is the only deployment setting. Never embed a client secret.
+const driveWebClientId='28060409559-m3rnmole1c70f6njo5dsv5fgs7q7fq1l.apps.googleusercontent.com';
+const driveScope='https://www.googleapis.com/auth/drive.file';
+const driveApi='https://www.googleapis.com';
+const driveOriginOK=location.protocol==='https:'||location.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+const driveBox=$('driveBox');
+let driveSession=null,driveOperation=false,driveIntent='browse',driveRows=[],driveLink=null,driveScript=null;
+const driveRef=()=>portable?.drive||driveLink;
+const driveValidId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,240}$/.test(id);
+function driveFail(message){throw new UserError(message)}
+function driveMsg(text,bad=false){
+ $('driveMessage').textContent=text;$('driveMessage').classList.toggle('error',bad);
+}
+function driveReset(){
+ driveSession=null;driveRows=[];$('driveEmail').textContent='';$('driveList').replaceChildren();$('driveFilter').value='';
+}
+function driveConnected(){
+ if(driveSession&&Date.now()>=driveSession.until)driveReset();
+ return !!driveSession;
+}
+function drivePanel(){
+ const ok=driveConnected(),write=driveIntent!=='browse',ref=driveRef();
+ $('driveIntro').hidden=ok;$('driveUser').hidden=!ok;
+ $('driveBrowse').hidden=!ok||write;$('driveWrite').hidden=!ok||!write;
+ $('driveReload').hidden=write;
+ $('driveLocal').hidden=driveOriginOK;
+ $('driveConfig').hidden=!driveOriginOK||!!driveWebClientId;
+ $('driveOrigin').textContent='승인된 JavaScript 원본은 '+location.origin+' 입니다. 비밀번호나 보안 비밀을 입력하지 마세요.';
+ $('driveConnect').hidden=!driveOriginOK;
+ $('driveConnect').disabled=!window.google?.accounts?.oauth2||driveOperation;
+ $('driveEmail').textContent=driveSession?.label||'';
+ if(write&&doc){
+  const wrong=ref&&ok&&ref.owner!==driveSession.owner;
+  $('driveTitle').textContent=portable?.book.title||(current?titleOf(current):identity.name);
+  $('drivePut').hidden=driveIntent==='copy'||!!wrong;
+  $('driveCopy').hidden=!ref&&driveIntent!=='copy';
+  $('drivePut').lastChild.textContent=ref?'기존 교재 저장':'Drive에 저장';
+  $('driveDest').textContent=wrong?'다른 계정입니다. 원래 계정으로 다시 연결하거나 현재 계정에 새 교재로 저장하세요.':portable?.drive?'Ctrl+S는 Drive에 저장합니다. 로컬 사본은 교재 ZIP 내보내기를 사용하세요.':'로컬 저장 위치는 바뀌지 않습니다. Drive 사본을 갱신하려면 이 메뉴를 다시 사용하세요.';
+ }
+ $('driveShow').textContent=ok?'Drive 서재 열기':'Drive 연결';
+}
+function driveRender(){
+ const term=$('driveFilter').value.trim().toLowerCase(),list=$('driveList');
+ list.replaceChildren();
+ for(const f of driveRows){
+  const title=f.name.replace(/\.gnote\.json$/i,'');
+  if(!title.toLowerCase().includes(term))continue;
+  const btn=document.createElement('button'),b=document.createElement('strong'),sub=document.createElement('small');
+  b.textContent=title;
+  const meta=f.appProperties||{};
+  sub.textContent=(meta.pages||'–')+'쪽　·　마킹 '+(meta.count||'0')+'개　·　'+new Date(f.modifiedTime).toLocaleString('ko-KR');
+  btn.append(b,sub);btn.onclick=()=>driveOpen(f);list.append(btn);
+ }
+ if(!list.childElementCount)list.textContent=term?'검색 결과가 없습니다.':'저장한 교재가 없습니다. PC에서 PDF나 교재 ZIP을 열고 저장 옆 ▾에서 Google Drive에 저장을 선택하세요.';
+}
+function driveBusy(flag){
+ driveOperation=flag;
+ for(const el of driveBox.querySelectorAll('button,input'))el.disabled=flag;
+ if(!flag)drivePanel();
+}
+function driveError(e){
+ driveMsg(e instanceof UserError?e.message:'Drive와 통신하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요. 작업 중인 내용은 유지됩니다.',true);
+}
+async function driveTask(fn){
+ if(driveOperation)return;
+ driveBusy(true);
+ try{await fn()}catch(e){driveError(e)}finally{driveBusy(false)}
+}
+async function driveDialog(intent){
+ if(busy||saving||gesture||driveOperation)return;
+ if(intent==='browse')$('driveFilter').value='';
+ saveMenu(false);driveIntent=intent;driveMsg('');drivePanel();
+ if(!driveBox.open)driveBox.showModal();
+ if(driveConnected()){
+  if(intent==='browse')await driveTask(driveRefresh);
+  return;
+ }
+ if(!driveOriginOK)return;
+ if(!driveWebClientId)try{$('driveClient').value=localStorage.getItem('gn.drive.client')||''}catch{}
+ // Load GIS only when the user opens Drive. Request the token on a fresh click.
+ if(!driveScript){
+  const script=document.createElement('script');
+  script.src='https://accounts.google.com/gsi/client';script.async=true;
+  driveScript=new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(new Error()),15000);
+   script.onload=()=>{clearTimeout(timer);resolve()};
+   script.onerror=()=>{clearTimeout(timer);reject(new Error())};
+  });
+  document.head.append(script);
+ }
+ try{await driveScript;drivePanel()}catch{driveScript=null;driveMsg('Google 연결 모듈을 불러오지 못했습니다. 네트워크와 브라우저 차단 설정을 확인한 뒤 다시 열어 주세요.',true)}
+}
+function driveAuth(){
+ const id=driveWebClientId||$('driveClient').value.trim();
+ if(!/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(id))return driveMsg('Google Cloud의 웹 애플리케이션 클라이언트 ID를 입력하세요.',true);
+ driveTask(async()=>{
+  driveMsg('Google 계정을 선택해 주세요.');
+  const answer=await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(new UserError('연결 시간이 초과됐습니다. 다시 연결하세요.')),100000);
+   const done=resp=>{clearTimeout(timer);resolve(resp)};
+   const client=window.google.accounts.oauth2.initTokenClient({client_id:id,scope:driveScope,include_granted_scopes:false,
+    callback:done,error_callback:done});
+   client.requestAccessToken({prompt:'select_account'});
+  });
+  if(!answer?.access_token||!String(answer.scope||'').split(' ').includes(driveScope))
+   driveFail(answer?.type==='popup_failed_to_open'?'연결 창이 차단됐습니다. 팝업을 허용하고 다시 시도하세요.':'Drive 연결이 취소됐거나 파일 권한을 받지 못했습니다. 로컬 기능은 계속 사용할 수 있습니다.');
+  if(!driveWebClientId)try{localStorage.setItem('gn.drive.client',id)}catch{}
+  driveSession={token:answer.access_token,until:Date.now()+(Number(answer.expires_in)||3600)*1000-30000};
+  try{
+   const about=await driveJSON('/about?fields=user(permissionId,emailAddress,displayName)');
+   if(!about.user?.permissionId)driveFail('Google 계정을 확인하지 못했습니다.');
+   driveSession.owner=about.user.permissionId;
+   driveSession.label=about.user.emailAddress||about.user.displayName||'Google Drive';
+  }catch(e){driveReset();throw e}
+  drivePanel();driveMsg('');
+  if(driveIntent==='browse')await driveRefresh();
+ });
+}
+function driveRequire(){
+ if(!driveConnected())driveFail('Google 연결이 만료됐습니다. 다시 연결한 후 저장하거나 열어 주세요.');
+ return driveSession;
+}
+function driveUrlId(id){
+ if(!driveValidId(id))driveFail('Drive 파일 ID가 잘못되었습니다.');
+ return '/files/'+id;
+}
+async function driveFetch(path,init={},timeout=90000){
+ const url=new URL(path,driveApi+'/drive/v3/');
+ if(url.origin!==driveApi||!/^\/(upload\/)?drive\/v3\//.test(url.pathname))driveFail('지원하지 않는 Drive 주소입니다.');
+ const auth=driveRequire(),abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);
+ try{
+  const res=await fetch(url,{...init,redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:abort.signal,
+   headers:{...init.headers,Authorization:'Bearer '+auth.token}});
+  if(res.ok)return res;
+  if(res.status===401){driveReset();driveFail('Google 연결이 만료됐습니다. 다시 연결하세요. 편집 내용은 유지됩니다.')}
+  if(res.status===404)driveFail('Drive 파일을 찾을 수 없습니다. 계정, 위치와 접근 권한을 확인하세요.');
+  const reason=await res.json().then(j=>j.error?.errors?.[0]?.reason).catch(()=>'');
+  if(reason==='storageQuotaExceeded')driveFail('Google Drive의 남은 저장 공간을 확인하세요.');
+  if(res.status===403)driveFail('Drive 접근이 거부됐습니다. 파일 권한과 Drive API 설정을 확인하세요.');
+  if(res.status===429||res.status>=500)driveFail('Drive가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도하세요.');
+  driveFail('Drive 요청을 완료하지 못했습니다 ('+res.status+'). 편집 내용은 유지됩니다.');
+ }finally{clearTimeout(timer)}
+}
+const driveJSON=async(path,init)=>(await driveFetch('/drive/v3'+path,init)).json();
+const driveFields='id,name,size,modifiedTime,version,appProperties,parents,trashed,sha256Checksum';
+async function driveFind(kind){
+ const query=new URLSearchParams({spaces:'drive',pageSize:'100',fields:'nextPageToken,files('+driveFields+')',
+  q:"trashed = false and 'me' in owners and appProperties has { key='gnType' and value='"+kind+"' }",orderBy:'modifiedTime desc'});
+ const rows=[];
+ do{
+  const data=await driveJSON('/files?'+query);
+  rows.push(...(data.files||[]));
+  if(!data.nextPageToken)break;
+  query.set('pageToken',data.nextPageToken);
+ }while(true);
+ return rows;
+}
+async function driveRefresh(){
+ $('driveList').replaceChildren();driveRows=[];
+ driveMsg('내 Drive의 가림노트 교재를 찾는 중…');
+ driveRows=await driveFind('book1');driveRender();driveMsg('');
+}
+const driveMime='application/json';
+async function driveFolder(name,parent,gnType){
+ const data=await driveJSON('/files?fields=id',{method:'POST',headers:{'Content-Type':driveMime},
+  body:JSON.stringify({name,parents:[parent],mimeType:'application/vnd.google-apps.folder',appProperties:{gnType}})});
+ return data.id;
+}
+async function driveUpload(meta,bytes,mime,id){
+ const method=id?'PATCH':'POST',suffix=id?driveUrlId(id):'/files';
+ const endpoint='/upload/drive/v3'+suffix+'?fields='+driveFields+'&uploadType=';
+ let res;
+ if(bytes.length>5*1024*1024){
+  const init=await driveFetch(endpoint+'resumable',{method,headers:{'Content-Type':driveMime+'; charset=UTF-8',
+   'X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(bytes.length)},body:JSON.stringify(meta)});
+  const location=init.headers.get('Location');
+  if(!location)driveFail('Drive가 업로드 주소를 제공하지 않았습니다. 다시 시도하세요.');
+  res=await driveFetch(location,{method:'PUT',headers:{'Content-Type':mime},body:bytes},600000);
+ }else{
+  const boundary='gn'+uuid(),part='--'+boundary+'\r\nContent-Type: ';
+  const body=new Blob([part+driveMime+'; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n',part+mime+'\r\n\r\n',bytes,'\r\n--'+boundary+'--\r\n']);
+  res=await driveFetch(endpoint+'multipart',{method,headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+ }
+ const file=await res.json();
+ if(!driveValidId(file.id)||!file.version||Number(file.size)!==bytes.length||
+  file.sha256Checksum&&file.sha256Checksum!==await shaHex(bytes))driveFail('전송한 파일의 크기나 내용이 일치하지 않습니다. 다시 확인하세요.');
+ return file;
+}
+async function driveRead(id,limit){
+ const res=await driveFetch('/drive/v3'+driveUrlId(id)+'?alt=media');
+ if(Number(res.headers.get('Content-Length'))>limit)driveFail('Drive 파일이 지원 크기를 초과했습니다.');
+ const chunks=[],reader=res.body.getReader();let size=0;
+ while(true){
+  const {done,value}=await reader.read();if(done)break;
+  if((size+=value.length)>limit){await reader.cancel();driveFail('Drive 파일이 지원 크기를 초과했습니다.')}
+  chunks.push(value);
+ }
+ return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+function driveCheck(ok){
+ if(!ok)driveFail('교재 정보 또는 마킹 파일이 변경되었거나 손상되었습니다. 원본을 확인하세요.');
+}
+async function driveVersion(ref){
+ if(ref.owner!==driveRequire().owner)driveFail('이 교재를 연 계정으로 다시 연결하세요.');
+ const f=await driveJSON(driveUrlId(ref.id)+'?fields='+driveFields);
+ if(f.trashed||f.appProperties?.gnType!=='book1'||f.version!==ref.version)
+  driveFail('다른 곳에서 변경된 교재입니다. 덮어쓰지 않았습니다. 새 교재로 저장하거나 다시 열어 주세요.');
+ return f;
+}
+async function driveIndex(ref){
+ const meta=await driveVersion(ref);
+ const data=JSON.parse(utf8.decode(await driveRead(ref.id,4*1024*1024)));
+ driveCheck(data?.format==='garimnote-drive'&&data.version===1&&driveValidId(data.pdfId)&&
+  driveValidId(meta.parents?.[0])&&data.book?.revisionId===meta.appProperties.revision&&Array.isArray(data.book?.sets)&&
+  data.book.sets.length>0&&data.book.sets.length<=1021&&Array.isArray(data.setFiles)&&data.setFiles.length===data.book.sets.length);
+ return {...data,parent:meta.parents[0]};
+}
+async function driveOpen(f){
+ if(driveOperation||doc)return;
+ await driveTask(async()=>{
+  const ref={id:f.id,version:f.version,owner:driveRequire().owner};
+  driveMsg('교재와 마킹 파일을 확인하는 중…');
+  const {book,progress,pdfId,setFiles}=await driveIndex(ref);
+  driveCheck(validId(progress?.deviceId)&&Number.isInteger(book.document?.pages)&&book.document.pages>0);
+  const files=new Map([['book.json',()=>jsonBytes(book)],['document.pdf',()=>driveRead(pdfId,512*1024*1024)],
+   ['progress/'+progress.deviceId+'.json',()=>jsonBytes(progress)]]);
+  let total=0;
+  for(const s of book.sets){
+   const target=setFiles.find(v=>v.rev===s.revisionId);
+   driveCheck(target&&driveValidId(target.id)&&validId(s.revisionId));
+   files.set('sets/'+s.revisionId+'.gmask',async()=>{
+    const bytes=await driveRead(target.id,maxJSON);
+    driveCheck((total+=bytes.length)<=2*maxJSON);
+    return bytes;
+   });
+  }
+  const {pdf,archive}=await readExchange(files);
+  archive.drive=ref;
+  driveBox.close();await openFiles([pdf],[],{loose:true,archive});
+ });
+}
+// Publish the index last. A failed upload cannot invalidate the previous set references.
+async function driveSave(copy=false){
+ if(!doc||busy||gesture||saving||driveOperation)return;
+ const ref=copy?null:driveRef();
+ if(!driveConnected()||ref&&ref.owner!==driveSession.owner)return driveDialog(copy?'copy':'save');
+ if(!driveBox.open){driveIntent='save';drivePanel();driveBox.showModal()}
+ await driveTask(async()=>{
+  lock(true,'Drive에 저장하는 중…');
+  try{
+   driveMsg('마킹 세트를 준비하는 중…');
+   const {entries,manifest,progress,groups}=await collectExchange();
+   const old=ref?await driveIndex(ref):null;
+   let parent=old?.parent,pdfId=old?.pdfId;
+   if(old){
+    driveCheck(old.book.document.sha256===manifest.document.sha256);
+    const pdfMeta=await driveJSON(driveUrlId(pdfId)+'?fields='+driveFields);
+    driveCheck(!pdfMeta.trashed&&pdfMeta.sha256Checksum===manifest.document.sha256);
+    manifest.parents=[old.book.revisionId];manifest.createdAt=old.book.createdAt;
+   }else{
+    driveMsg('내 드라이브에 교재 폴더를 만드는 중…');
+    const root=(await driveFind('library1'))[0]?.id||await driveFolder('가림노트','root','library1');
+    parent=await driveFolder(manifest.title,root,'folder1');
+    driveMsg('원본 PDF를 올리는 중…');
+    pdfId=(await driveUpload({name:manifest.document.name,parents:[parent]},entries[0][1],'application/pdf')).id;
+   }
+   const setFiles=[];
+   for(const [i,group] of groups.entries()){
+    driveMsg('마킹 세트 저장 중 · '+(i+1)+' / '+groups.length);
+    let set=manifest.sets[i];
+    const previous=old?.book.sets.find(s=>s.setId===set.setId);
+    const remote=previous&&old.setFiles.find(f=>f.rev===previous.revisionId);
+    // Local exports receive fresh revision IDs. Compare the bytes they would
+    // have had under the previous ID before uploading another identical set.
+    if(remote&&!portable?.drive&&previous.revisionId!==set.revisionId&&validId(previous.revisionId)){
+     const prior={...JSON.parse(utf8.decode(entries[i+1][1])),revisionId:previous.revisionId};
+     if(await shaHex(jsonBytes(prior))===previous.sha256){
+      set=manifest.sets[i]={...set,revisionId:previous.revisionId,sha256:previous.sha256};
+     }
+    }
+    if(remote&&previous.revisionId===set.revisionId&&previous.sha256===set.sha256){
+     const meta=await driveJSON(driveUrlId(remote.id)+'?fields='+driveFields);
+     driveCheck(!meta.trashed&&meta.sha256Checksum===set.sha256);
+     setFiles.push(remote);continue;
+    }
+    const file=await driveUpload({name:safePart(group.title)+'_'+set.revisionId.slice(0,8)+'.gmask',parents:[parent]},entries[i+1][1],driveMime);
+    setFiles.push({id:file.id,rev:set.revisionId});
+   }
+   const index=jsonBytes({format:'garimnote-drive',version:1,book:manifest,progress,pdfId,setFiles});
+   driveCheck(index.length<=4*1024*1024);
+   const meta={name:manifest.title+'.gnote.json',appProperties:{gnType:'book1',revision:manifest.revisionId,
+    count:String(manifest.sets.reduce((a,s)=>a+s.count,0)),pages:String(manifest.document.pages)}};
+   if(ref)await driveVersion(ref);else meta.parents=[parent];
+   driveMsg('교재 목록에 반영하는 중…');
+   const result=await driveUpload(meta,index,driveMime,ref?.id);
+   const next={id:result.id,version:result.version,owner:driveSession.owner};
+   if(portable?.drive){
+    portable.drive=next;await acceptExchange({groups,entries,manifest});
+   }else driveLink=next;
+   driveBox.close();saveStatus();
+   tell('Google Drive에 저장했습니다.'+(portable?.drive?'':' 로컬 저장 위치는 그대로입니다.'));
+  }finally{lock(false)}
+ });
+}
+on('driveConnect',driveAuth);
+on('driveShow',()=>driveDialog('browse'));
+on('driveSaveMenu',()=>driveDialog('save'));
+on('drivePut',()=>driveSave(false));
+on('driveCopy',()=>driveSave(true));
+on('driveClose',()=>driveBox.close());
+on('driveReload',()=>driveTask(driveRefresh));
+on('driveExit',()=>{driveReset();drivePanel();driveMsg('이 탭의 연결을 종료했습니다.');});
+driveBox.addEventListener('cancel',e=>{if(driveOperation)e.preventDefault()});
+$('driveFilter').oninput=driveRender;
+
+
 on('bookExport',exportBook);
 on('bookOpen',()=>$('bookZip').click());
 $('bookZip').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importBook(f)};
@@ -3265,10 +3674,10 @@ document.addEventListener('drop',async e=>{
  openFiles(files,handles.map((h,i)=>h?.kind==='file'&&h.name===files[i]?.name?h:null));
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&current&&!busy&&!protectSource&&$('auto').checked)flush()});
-window.addEventListener('beforeunload',e=>{capturePage();if(doc&&(saving||dirty()||activeWrite)){e.preventDefault();e.returnValue=true}});
+window.addEventListener('beforeunload',e=>{capturePage();if(doc&&(saving||dirty()||activeWrite||driveOperation)){e.preventDefault();e.returnValue=true}});
 window.addEventListener('keydown',e=>{
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
- if(ctrl&&doc&&(key==='p'||e.code==='KeyP')&&!e.altKey&&!e.shiftKey){
+ if(!driveBox.open&&ctrl&&doc&&(key==='p'||e.code==='KeyP')&&!e.altKey&&!e.shiftKey){
   e.preventDefault();if(!e.repeat)showPrint();return;
  }
  if(ctrl&&(key==='s'||key==='o'))e.preventDefault();
